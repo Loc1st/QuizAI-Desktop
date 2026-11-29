@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.UUID;
 
@@ -86,6 +88,17 @@ public class ClassService {
         repository.updateJoinCode(classId, enabled ? codes.digest(code) : classroom.joinCodeDigest(), enabled);
         return view(new Classroom(classId, classroom.teacherId(), classroom.name(), classroom.joinCodeDigest(),
                 enabled, classroom.status(), classroom.createdAt()), code);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean verifyJoinCode(SessionPrincipal principal, UUID classId, String code) {
+        requireRole(principal, "TEACHER");
+        Classroom classroom = repository.findClass(classId).orElseThrow(ClassService::notFound);
+        requireOwner(principal, classroom);
+        String digest = codes.digest(code);
+        return classroom.joinEnabled() && "ACTIVE".equals(classroom.status())
+                && MessageDigest.isEqual(digest.getBytes(StandardCharsets.US_ASCII),
+                classroom.joinCodeDigest().getBytes(StandardCharsets.US_ASCII));
     }
 
     @Transactional(readOnly = true)

@@ -21,7 +21,8 @@ public final class SidebarController {
     @FXML
     private void initialize() {
         for (Screen screen : new Screen[]{Screen.OVERVIEW, Screen.CLASSES, Screen.BANK, Screen.QUIZZES, Screen.ASSIGN, Screen.RESULTS, Screen.SUMMARY}) {
-            ToggleButton button = new ToggleButton(screen.title());
+            if(screen==Screen.CLASSES||screen==Screen.RESULTS){javafx.scene.control.Label heading=new javafx.scene.control.Label(screen==Screen.CLASSES?"GIẢNG DẠY":"THEO DÕI");heading.getStyleClass().add("caption");navigation.getChildren().add(heading);}
+            ToggleButton button = new ToggleButton(screen==Screen.QUIZZES?"Tạo bộ đề":screen.title());
             button.setId("nav-" + screen.name().toLowerCase(java.util.Locale.ROOT));
             button.setGraphic(icon(screen.icon()));
             button.setToggleGroup(group);

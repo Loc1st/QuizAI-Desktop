@@ -72,4 +72,20 @@ class GeminiClientTest {
         assertEquals(504, failure.status());
         assertFalse(failure.getMessage().contains("secret-provider-detail"));
     }
+
+    @Test void previewCallerBudgetCanShortenButNeverExtendTheProviderTimeout() {
+        HttpClient http=mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<byte[]> response=mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"answer\"}]}}]}".getBytes(StandardCharsets.UTF_8));
+        when(http.sendAsync(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenReturn(CompletableFuture.completedFuture(response));
+        var client=new GeminiClient(http,URI.create("https://example.invalid/"),"fixture-key","fixture-model",Duration.ofSeconds(2));
+        assertEquals("answer",client.generate("context",true,Duration.ofMillis(100)));
+        assertEquals("answer",client.generate("context",true,Duration.ofSeconds(30)));
+        var requests=org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+        org.mockito.Mockito.verify(http,org.mockito.Mockito.times(2)).sendAsync(requests.capture(),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
+        assertEquals(Duration.ofMillis(100),requests.getAllValues().getFirst().timeout().orElseThrow());
+        assertEquals(Duration.ofSeconds(2),requests.getAllValues().getLast().timeout().orElseThrow());
+        assertEquals(504,assertThrows(ApiException.class,()->client.generate("context",true,Duration.ZERO)).status());
+    }
 }

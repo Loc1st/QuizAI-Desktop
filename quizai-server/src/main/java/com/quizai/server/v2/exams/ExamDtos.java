@@ -13,7 +13,12 @@ public final class ExamDtos {
     public record Bank(UUID id, String name, Instant archivedAt, Instant createdAt) {}
     public record OptionInput(String text, boolean correct) {}
     public record QuestionRequest(UUID bankId, String stem, UUID subjectId, UUID topicId,
-                                  String difficulty, List<OptionInput> options) {}
+                                  String difficulty, List<OptionInput> options, UUID sourceDocumentId, String origin) {
+        public QuestionRequest(UUID bankId, String stem, UUID subjectId, UUID topicId,
+                               String difficulty, List<OptionInput> options) {
+            this(bankId,stem,subjectId,topicId,difficulty,options,null,null);
+        }
+    }
     public record QuestionOption(UUID id, int position, String text, boolean correct) {}
     public record Question(UUID questionId, UUID versionId, UUID bankId, int versionNo, String stem,
                            UUID subjectId, UUID topicId, String difficulty, String approvalStatus,

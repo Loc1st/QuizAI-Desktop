@@ -53,3 +53,30 @@ tasks.register('guiBehaviorTest', JavaExec) {
         jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
     }
 }
+
+tasks.register('classManagementBehaviorTest', JavaExec) {
+    group = 'verification'
+    description = 'Native TASK008 classroom dialogs and clipboard against localhost HTTP fixtures only.'
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.ClassManagementBehavior'
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}
+
+tasks.register('authoringWorkflowBehaviorTest', JavaExec) {
+    group = 'verification'
+    description = 'Native authoring/catalog/AI-positive/chosen-assignment HTTP fixtures only; no backend/database/Gemini.'
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.AuthoringWorkflowBehavior'
+    workingDir = rootProject.projectDir
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}

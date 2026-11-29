@@ -23,7 +23,7 @@ abstract class AsyncController implements AutoCloseable {
 
     protected void configureApi(QuizApiClient api, Runnable onExpired) { this.api=api; this.onExpired=onExpired; }
     protected <T> void run(Supplier<CompletableFuture<T>> action, Consumer<T> success) {
-        run(action, success, cause -> feedback.setText(AuthController.friendly(cause)));
+        run(action, success, cause -> {String message=AuthController.friendly(cause);feedback.setText(message);com.quizai.admin.ui.components.Toast.show(workspace,message,com.quizai.admin.ui.components.Toast.Kind.ERROR);});
     }
     protected boolean isBusy() { return busy; }
     protected <T> void run(Supplier<CompletableFuture<T>> action, Consumer<T> success, Consumer<Throwable> failureHandler) {

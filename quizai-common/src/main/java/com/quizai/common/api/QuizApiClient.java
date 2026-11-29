@@ -20,8 +20,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Asynchronous desktop transport. Credentials and session tokens remain in memory only. */
@@ -39,6 +41,7 @@ public final class QuizApiClient {
         private final String token;
         private final Instant expiresAt;
         private final User user;
+        private final Map<UUID, String> joinCodes = new ConcurrentHashMap<>();
         private Session(String token, Instant expiresAt, User user) {
             this.token = token;
             this.expiresAt = expiresAt;
@@ -93,22 +96,23 @@ public final class QuizApiClient {
                 .thenApply(this::user);
     }
 
-    public CompletableFuture<User> login(String email, String password) {
+    public synchronized CompletableFuture<User> login(String email, String password) {
         long attempt = generation.incrementAndGet();
-        session = null;
+        clearSession();
         return request("POST", "/api/auth/login", Map.of("email", email, "password", password,
                 "deviceSessionId", deviceSessionId), null).thenCompose(node -> {
             String token = requiredText(node, "token");
             User user = user(node.path("user"));
             Instant expiry = Instant.parse(requiredText(node, "expiresAt"));
-            if (!expectedRole.equals(user.role()) || generation.get() != attempt) {
+            synchronized(this){
+                if(expectedRole.equals(user.role())&&generation.get()==attempt){session=new Session(token,expiry,user);return CompletableFuture.completedFuture(user);}
+            }
+            {
                 return revoke(token).handle((ignored, error) -> {
                     throw new ApiException(403, "Tài khoản không thuộc ứng dụng này. Hãy dùng QuizAI "
                             + (expectedRole.equals("STUDENT") ? "Client cho sinh viên." : "Admin cho giảng viên."));
                 });
             }
-            session = new Session(token, expiry, user);
-            return CompletableFuture.completedFuture(user);
         });
     }
 
@@ -116,10 +120,10 @@ public final class QuizApiClient {
         return authenticated("GET", "/api/auth/session", null).thenApply(node -> user(node.path("user")));
     }
 
-    public CompletableFuture<Void> logout() {
+    public synchronized CompletableFuture<Void> logout() {
         generation.incrementAndGet();
         Session previous = session;
-        session = null;
+        clearSession();
         return previous == null ? CompletableFuture.completedFuture(null) : revoke(previous.token);
     }
 
@@ -128,29 +132,70 @@ public final class QuizApiClient {
     }
 
     public CompletableFuture<List<ClassView>> listClasses() {
+        Session owner = session;
         return authenticated("GET", expectedRole.equals("TEACHER") ? "/api/classes" : "/api/classes/joined", null)
                 .thenApply(node -> {
                     if (!node.isArray()) throw invalidResponse();
                     List<ClassView> values = new ArrayList<>();
                     node.forEach(item -> values.add(classView(item)));
+                    values.forEach(value -> rememberCode(owner, value));
+                    if (owner != null) owner.joinCodes.keySet().retainAll(values.stream().map(ClassView::id).toList());
                     return List.copyOf(values);
                 });
     }
 
     public CompletableFuture<ClassView> createClass(String name) {
-        return authenticated("POST", "/api/classes", Map.of("name", name)).thenApply(this::classView);
+        return classMutation("POST", "/api/classes", Map.of("name", name));
     }
 
     public CompletableFuture<ClassView> updateClass(UUID id, String name, String status) {
-        return authenticated("PATCH", "/api/classes/" + id, Map.of("name", name, "status", status)).thenApply(this::classView);
+        return classMutation("PATCH", "/api/classes/" + id, Map.of("name", name, "status", status));
     }
 
     public CompletableFuture<ClassView> setJoinEnabled(UUID id, boolean enabled) {
-        return authenticated("PUT", "/api/classes/" + id + "/join-code", Map.of("enabled", enabled)).thenApply(this::classView);
+        return classMutation("PUT", "/api/classes/" + id + "/join-code", Map.of("enabled", enabled));
     }
 
     public CompletableFuture<ClassView> rotateJoinCode(UUID id) {
-        return authenticated("POST", "/api/classes/" + id + "/join-code/rotate", null).thenApply(this::classView);
+        return classMutation("POST", "/api/classes/" + id + "/join-code/rotate", null);
+    }
+
+    private CompletableFuture<ClassView> classMutation(String method, String path, Object body) {
+        Session owner = session;
+        return authenticated(method, path, body).thenApply(node -> {
+            ClassView value = classView(node);
+            rememberCode(owner, value);
+            return value;
+        });
+    }
+
+    private synchronized void rememberCode(Session owner, ClassView value) {
+        if (owner == null || session != owner || !"TEACHER".equals(owner.user.role())
+                || !owner.user.id().equals(value.teacherId())) return;
+        if (!value.joinEnabled() || !"ACTIVE".equals(value.status())) owner.joinCodes.remove(value.id());
+        else if (value.joinCode() != null && value.joinCode().matches("[0-9A-Fa-f]{32}"))
+            owner.joinCodes.put(value.id(), value.joinCode());
+    }
+
+    /** A code is returned only after owner-authorized server validation in the current session. */
+    public CompletableFuture<Optional<String>> verifiedJoinCode(UUID id) {
+        Session owner = session;
+        if (owner == null || currentUser() == null)
+            return CompletableFuture.failedFuture(new ApiException(401, "Phiên đã hết hạn. Vui lòng đăng nhập lại."));
+        String code = owner.joinCodes.get(id);
+        if (code == null) return CompletableFuture.completedFuture(Optional.empty());
+        return authenticated("POST", "/api/classes/" + id + "/join-code/verify", Map.of("code", code))
+                .thenApply(node -> {
+                    if (!node.path("valid").isBoolean()) throw invalidResponse();
+                    synchronized (this) {
+                        if (session != owner || !code.equals(owner.joinCodes.get(id))) return Optional.empty();
+                        if (!node.path("valid").booleanValue()) {
+                            owner.joinCodes.remove(id, code);
+                            return Optional.empty();
+                        }
+                        return Optional.of(code);
+                    }
+                });
     }
 
     public CompletableFuture<List<Member>> listMembers(UUID id) {
@@ -220,6 +265,7 @@ public final class QuizApiClient {
 
     /** Gemini writes can take 25 seconds inside a bounded server transaction; reads stay short. */
     static Duration requestTimeout(String method,String path) {
+        if("POST".equals(method)&&"/api/v2/teacher/generation/preview".equals(path))return Duration.ofSeconds(60);
         return Duration.ofSeconds(isAiWrite(method,path)?45:20);
     }
 
@@ -229,6 +275,7 @@ public final class QuizApiClient {
     }
 
     static ApiException transportFailure(String method,String path,Throwable failure) {
+        if("POST".equals(method)&&"/api/v2/teacher/generation/preview".equals(path))return new ApiException(0,"Chưa nhận được kết quả AI. Xem trước không lưu câu hỏi hay bộ đề. Giữ yêu cầu, giảm số câu và chủ động thử lại khi sẵn sàng.");
         if(isAiWrite(method,path)) {
             Throwable cause=failure;
             while(cause.getCause()!=null&&!(cause instanceof HttpTimeoutException))cause=cause.getCause();
@@ -240,9 +287,15 @@ public final class QuizApiClient {
         return new ApiException(0,"Không thể kết nối máy chủ. Kiểm tra kết nối và thử lại.");
     }
 
-    private void clearIfCurrent(String token) {
+    private synchronized void clearIfCurrent(String token) {
         Session value = session;
-        if (value != null && value.token.equals(token)) session = null;
+        if (value != null && value.token.equals(token)) clearSession();
+    }
+
+    private synchronized void clearSession() {
+        Session previous = session;
+        session = null;
+        if (previous != null) previous.joinCodes.clear();
     }
 
     private User user(JsonNode node) {

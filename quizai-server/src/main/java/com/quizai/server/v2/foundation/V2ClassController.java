@@ -22,6 +22,7 @@ public class V2ClassController {
     public record Update(String name, String status) { }
     public record Join(String code) { }
     public record Enabled(Boolean enabled) { }
+    public record CodeValidity(boolean valid) { }
 
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public ClassView create(@AuthenticationPrincipal SessionPrincipal actor, @RequestBody Create request) { return service.create(actor, request.name()); }
@@ -36,6 +37,9 @@ public class V2ClassController {
         return service.setJoinEnabled(actor, id, request.enabled());
     }
     @PostMapping("/{id}/join-code/rotate") public ClassView rotate(@AuthenticationPrincipal SessionPrincipal actor, @PathVariable UUID id) { return service.rotateJoinCode(actor, id); }
+    @PostMapping("/{id}/join-code/verify") public CodeValidity verifyCode(@AuthenticationPrincipal SessionPrincipal actor, @PathVariable UUID id, @RequestBody Join request) {
+        return new CodeValidity(service.verifyJoinCode(actor, id, request.code()));
+    }
     @GetMapping("/{id}/members") public List<ClassMemberView> members(@AuthenticationPrincipal SessionPrincipal actor, @PathVariable UUID id) { return service.members(actor, id); }
     @PostMapping("/join") @Transactional
     public JoinedClassView join(@AuthenticationPrincipal SessionPrincipal actor, @RequestBody Join request) {

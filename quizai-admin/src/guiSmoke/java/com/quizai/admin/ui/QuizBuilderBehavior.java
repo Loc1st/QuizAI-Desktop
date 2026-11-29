@@ -28,6 +28,12 @@ public final class QuizBuilderBehavior {
     private static final AtomicReference<Throwable> failure=new AtomicReference<>();
     private static volatile boolean bankExists, approved, errorSave, saved, expireQuestions, wrongApproval;
     private static volatile String body="";
+    private static volatile boolean pdfMode;
+    private static final AtomicInteger previews=new AtomicInteger();
+    private static final AtomicReference<String> pdfQuestion=new AtomicReference<>();
+    private static final AtomicInteger pdfWrites=new AtomicInteger();
+    private static volatile boolean rejectQuestion;
+    private static final AtomicInteger questionAttempts=new AtomicInteger();
     private static Parent root;
     private static Stage stage;
     private static QuizBuilderController builder;
@@ -39,12 +45,19 @@ public final class QuizBuilderBehavior {
         api.login("teacher@fixture.invalid","fixture-only").get(5,TimeUnit.SECONDS);
         try {
             fx(()->{FXMLLoader loader=new FXMLLoader(QuizBuilderBehavior.class.getResource("/fxml/quiz-builder.fxml"));root=loader.load();builder=loader.getController();stage=new Stage();Scene scene=new Scene(root,1024,720);scene.getStylesheets().add(QuizBuilderBehavior.class.getResource("/css/theme.css").toExternalForm());root.getStyleClass().add("theme-light");stage.setScene(scene);stage.show();builder.configure(api,()->{throw new AssertionError("Session expired");},assigned::set);return null;});
-            await(()->has("+ Tạo bộ đề"));click("+ Tạo bộ đề");await(()->has("Từ ngân hàng")&&!busy());
-            fx(()->{check(button("Tạo bằng AI — Sắp có").isDisabled(),"UX03 AI disabled");check(button("Tạo bằng AI — Sắp có").getTooltip()!=null,"AI reason");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 blank title blocked");title().setText(" Fixture quiz ");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 empty selection blocked");return null;});
-            click("Tự soạn");
+            await(()->has("+ Tạo bộ đề"));click("+ Tạo bộ đề");await(()->has("Tạo thủ công")&&!busy());
+            fx(()->{check(has("Nhập từ PDF")&&has("Tạo bằng AI")&&nodes(TextArea.class).isEmpty(),"TASK008 exactly three entry choices without open editors");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 blank title blocked");title().setText(" Fixture quiz ");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 empty selection blocked");return null;});
+            click("Tạo bằng AI");await(()->!busy()&&labels().contains("AI chưa khả dụng"));
+            fx(()->{check(button("Tạo câu hỏi xem trước").isDisabled(),"TASK008 unaccepted Gemini disabled");return null;});
+            click("Tạo thủ công");
             fx(()->{check(nodes(RadioButton.class).size()==4,"UX08 default four");for(int i=0;i<6;i++)button("Thêm lựa chọn").fire();check(nodes(RadioButton.class).size()==10&&button("Thêm lựa chọn").isDisabled(),"ten bound");for(int i=0;i<8;i++)button("Xóa lựa chọn").fire();check(nodes(RadioButton.class).size()==2&&button("Xóa lựa chọn").isDisabled(),"two bound");button("Lưu câu hỏi (chờ duyệt)").fire();check(drafts.get()==0,"invalid manual blocked");field("Tên ngân hàng mới").setText("Fixture bank");button("Tạo ngân hàng").fire();return null;});
             await(()->bankExists&&!busy());
+            selectCatalog();
+            rejectQuestion=true;
             fx(()->{nodes(TextArea.class).getFirst().setText("Manual fixture");for(TextField f:nodes(TextField.class))if("Nội dung lựa chọn".equals(f.getPromptText()))f.setText("Option");nodes(RadioButton.class).getFirst().fire();button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
+            await(()->!busy()&&questionAttempts.get()==1);
+            fx(()->{check(button("Lưu câu hỏi (chờ duyệt)").isDisabled(),"Unknown question write must block blind retry");button("Lưu câu hỏi (chờ duyệt)").fire();check(questionAttempts.get()==1&&nodes(TextArea.class).getFirst().getText().equals("Manual fixture"),"Unknown write preserves input without duplicate POST");return null;});
+            click("Đối chiếu câu hỏi đã lưu");await(()->!busy()&&has("Đã đối chiếu, chưa có câu — cho phép gửi lại"));click("Đã đối chiếu, chưa có câu — cho phép gửi lại");rejectQuestion=false;click("Lưu câu hỏi (chờ duyệt)");
             await(()->drafts.get()==1&&!busy());click("Tiếp tục");
             fx(()->{check(button("Lưu bộ đề").isDisabled(),"UX09 draft cannot save quiz");return null;});
             wrongApproval=true;click("Kiểm tra & duyệt");click("Xác nhận duyệt phiên bản 2");await(()->!busy());
@@ -71,18 +84,19 @@ public final class QuizBuilderBehavior {
             await(()->updates.get()==1&&!busy()&&has("Về danh sách bộ đề"));
             check(posts.get()==2&&body.indexOf(NEW)<body.indexOf(OLD),"Quiz edit uses PUT on same ID, preserves reordered historical versions; no duplicate create");
             click("Về danh sách bộ đề");await(()->!busy()&&has("+ Tạo bộ đề"));
-            click("+ Tạo bộ đề");await(()->!busy()&&has("Lịch sử phiên bản"));
+            click("+ Tạo bộ đề");await(()->!busy()&&has("Tạo thủ công"));click("Tạo thủ công");click("Từ ngân hàng");await(()->!busy()&&has("Lịch sử phiên bản"));
             click("Lịch sử phiên bản");await(()->!busy()&&has("Thêm phiên bản 1"));click("Thêm phiên bản 1");await(()->!busy());
             click("Lịch sử phiên bản");await(()->!busy()&&has("Thêm phiên bản 2"));click("Thêm phiên bản 2");await(()->!busy());
             fx(()->{title().setText("Edited quiz");button("Tiếp tục").fire();button("Sửa").fire();nodes(TextArea.class).getFirst().setText("Edited version");button("Quay lại").fire();return null;});await(()->!busy());click("Tự soạn");
-            fx(()->{check(nodes(TextArea.class).getFirst().getText().equals("Edited version"),"UX16 review editor preserved when selecting manual source");button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
+            selectCatalog();
+            fx(()->{check(nodes(TextArea.class).getFirst().getText().equals("Edited version"),"UX16 review editor preserved when selecting manual source");check(nodes(RadioButton.class).stream().anyMatch(RadioButton::isSelected),"Version editor preserves selected correct answer");check(nodes(TextField.class).stream().filter(f->"Nội dung lựa chọn".equals(f.getPromptText())).allMatch(f->!f.getText().isBlank()),"Version editor preserves option text");button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
             await(()->!busy());click("Tiếp tục");
             await(()->!busy()&&labels().contains("Đã thêm 3"));
             fx(()->{check(button("Lưu bộ đề").isDisabled(),"UX11 new DRAFT cannot silently replace original");return null;});
             click("Kiểm tra & duyệt");click("Xác nhận duyệt phiên bản 3");await(()->!busy()&&labels().contains("Đã thêm 2"));
             fx(()->{check(labels().indexOf("Phiên bản 3")<labels().indexOf("Phiên bản 2"),"UX11 edited question retains original position");return null;});
             // Reproduce dirty editor survival on both source and step changes.
-            click("Quay lại");await(()->!busy());click("Tự soạn");
+            click("Quay lại");await(()->!busy());click("Tạo thủ công");
             fx(()->{nodes(TextArea.class).getFirst().setText("Unsaved editor");button("Tiếp tục").fire();button("Quay lại").fire();check(nodes(TextArea.class).getFirst().getText().equals("Unsaved editor"),"UX16 unsaved editor retained");return null;});
             fx(()->{Platform.runLater(()->answerDialog(ButtonType.CANCEL));check(!builder.confirmLeave(),"UX19 stay");check(builder.hasUnsavedChanges(),"UX19 stay keeps state");Platform.runLater(()->answerDialog(ButtonType.OK));check(builder.confirmLeave(),"UX19 leave");return null;});
             // Verify assignment selection uses the saved server UUID, without a POST.
@@ -92,6 +106,7 @@ public final class QuizBuilderBehavior {
             fx(()->{ComboBox<?> quiz=nodes(ComboBox.class).stream().filter(c->"teacher-assignment-quiz".equals(c.getId())).findFirst().orElseThrow();check(((Quiz)quiz.getValue()).id().toString().equals(QUIZ),"UX18 preselection");teacher[0].close();return null;});
             check(failure.get()==null,"Unexpected request: "+failure.get());
             shellGuards(server.getAddress().getPort());
+            pdfPreviewWorkflow(api);
             System.out.println("PASS QUIZ_WIZARD UX01-19 HTTP_FIXTURE: manual draft/approval, version edit, historical IDs/order, filters, unsaved editor, MCQ bounds, validation, ambiguous save, double-submit, list, assignment preselection, shell navigation/logout/session expiry guards");
         } finally {fx(()->{builder.close();stage.close();return null;});server.stop(0);}
     }
@@ -104,30 +119,61 @@ public final class QuizBuilderBehavior {
             else if(path.endsWith("/approve")){approved=true;out=path.contains(OTHER)?question(OTHER,3,"APPROVED"):question(wrongApproval?DRAFT:NEW,2,"APPROVED");}
             else if(path.endsWith("/versions")&&method.equals("POST")){check(input.contains("Edited version"),"UX11 edit payload");out=question(OTHER,3,"DRAFT");}
             else if(path.endsWith("/versions"))out="["+question(OLD,1,"APPROVED")+(saved?","+question(NEW,2,"APPROVED"):"")+"]";
-            else if(path.endsWith("/questions")&&method.equals("POST")){drafts.incrementAndGet();out=question(NEW,2,"DRAFT");}
+            else if(path.endsWith("/questions")&&method.equals("POST")){questionAttempts.incrementAndGet();if(rejectQuestion){status=500;out="{}";}else{drafts.incrementAndGet();if(pdfMode){check(input.contains("\"sourceDocumentId\":\""+id(22)+"\"")&&input.contains("\"origin\":\"MANUAL\""),"PDF provenance in actual REST create");pdfQuestion.set(input);int n=pdfWrites.incrementAndGet();out=question(n==1?OTHER:NEW,2,"DRAFT").replace("Fixture question",input.contains("PDF source 2")?"Reviewed PDF source 2":"Reviewed PDF source 1");}else out=question(NEW,2,"DRAFT");}}
             else if(path.endsWith("/questions")){if(expireQuestions){status=401;out="{}";}else out="["+question(DRAFT,2,"DRAFT")+"]";}
             else if(path.endsWith("/quizzes")&&method.equals("POST")){posts.incrementAndGet();body=input;if(errorSave){status=500;out="{}";}else{saved=true;out=quiz();}}
             else if(path.equals("/api/v2/teacher/quizzes/"+QUIZ)&&method.equals("PUT")){updates.incrementAndGet();body=input;out=quiz();}
             else if(path.endsWith("/quizzes"))out=saved?"["+quiz()+"]":"[]";
-            else if(path.equals("/api/catalog/subjects"))out="[]";
+            else if(path.equals("/api/catalog/subjects"))out="[{\"id\":\""+id(20)+"\",\"code\":\"CS\",\"name\":\"Fixture subject\"}]";
+            else if(path.equals("/api/catalog/subjects/"+id(20)+"/topics"))out="[{\"id\":\""+id(21)+"\",\"subjectId\":\""+id(20)+"\",\"code\":\"ONE\",\"name\":\"Fixture chapter\"}]";
+            else if(path.endsWith("/generation/availability"))out="{\"available\":false,\"reason\":\"Chưa nghiệm thu Gemini thật\"}";
+            else if(path.equals("/api/v2/documents/upload")){check(x.getRequestHeaders().getFirst("Content-Type").startsWith("multipart/form-data"),"Actual multipart upload");out="{\"id\":\""+id(22)+"\",\"inputType\":\"PDF\",\"sizeBytes\":30,\"extractionStatus\":\"READY\",\"createdAt\":\"2026-11-30T00:00:00Z\"}";}
+            else if(path.equals("/api/v2/teacher/import/pdf-preview")){previews.incrementAndGet();check(input.contains(id(22))&&input.contains(id(20)),"PDF preview owned document and subject");out="{\"sourceDocumentId\":\""+id(22)+"\",\"warnings\":[],\"questions\":[{\"sourceIndex\":1,\"stem\":\"Imported fixture question\",\"subjectId\":\""+id(20)+"\",\"difficulty\":\"MEDIUM\",\"warnings\":[\"Chưa nhận diện đáp án. Hãy xác nhận.\"],\"options\":[{\"text\":\"One\",\"correct\":false},{\"text\":\"Two\",\"correct\":false},{\"text\":\"Three\",\"correct\":false},{\"text\":\"Four\",\"correct\":false}]}]}";}
             else if(method.equals("GET")&&(path.equals("/api/classes")||path.endsWith("/assignments")))out="[]";
             else throw new AssertionError("Unexpected: "+method+" "+path);
+            if(path.equals("/api/v2/teacher/import/pdf-preview")){String item=out.substring(out.indexOf("\"questions\":[")+13,out.length()-2);out=out.substring(0,out.length()-2)+","+item.replace("\"sourceIndex\":1","\"sourceIndex\":2").replace("Imported fixture question","Second imported fixture question")+"]}";}
         }catch(Throwable e){failure.set(e);status=500;out="{}";}
         byte[] bytes=out.getBytes(StandardCharsets.UTF_8);x.getResponseHeaders().set("Content-Type","application/json");x.sendResponseHeaders(status,bytes.length);x.getResponseBody().write(bytes);x.close();
     }
     private static String id(int n){return new UUID(0,n).toString();}
+    private static void pdfPreviewWorkflow(QuizApiClient api)throws Exception{
+        pdfMode=true;int before=drafts.get();java.nio.file.Path file=java.nio.file.Files.createTempFile("quizai-native-fixture-",".pdf");
+        // The native transport fixture does not parse this payload; real generated-PDF parsing is tested in server tests.
+        java.nio.file.Files.writeString(file,"%PDF-transport-fixture-only");
+        try{
+            fx(()->{builder.close();FXMLLoader loader=new FXMLLoader(QuizBuilderBehavior.class.getResource("/fxml/quiz-builder.fxml"));root=loader.load();root.getStyleClass().add("theme-light");builder=loader.getController();stage.getScene().setRoot(root);builder.configure(api,()->{throw new AssertionError("Unexpected expiry");},assigned::set);return null;});
+            await(()->!busy()&&has("+ Tạo bộ đề"));click("+ Tạo bộ đề");await(()->!busy());
+            fx(()->{title().setText("Imported PDF quiz");builder.importPdf(file,UUID.fromString(id(20)));return null;});
+            await(()->!busy()&&has("Kiểm tra / sửa câu nguồn 1"));
+            check(previews.get()==1&&drafts.get()==before,"PDF preview performs no question write");
+            await(()->!busy());
+            fx(()->{nodes(ComboBox.class).stream().filter(c->"Chương / chuyên đề *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();button("Áp dụng cho các câu chưa lưu").fire();return null;});
+            click("Kiểm tra / sửa câu nguồn 2");
+            fx(()->{check(nodes(RadioButton.class).stream().noneMatch(RadioButton::isSelected),"No fabricated PDF answer");nodes(ComboBox.class).stream().filter(c->"Ngân hàng lưu câu *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();button("Lưu câu hỏi (chờ duyệt)").fire();check(drafts.get()==before,"Missing answer prevents write");nodes(RadioButton.class).getFirst().fire();nodes(TextArea.class).getFirst().setText("Reviewed PDF source 2");
+                Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Tạo bằng AI").fire();check(nodes(TextArea.class).getFirst().getText().equals("Reviewed PDF source 2"),"Cancel source change retains pending PDF editor and provenance");
+                button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
+            await(()->!busy()&&pdfWrites.get()==1);click("Kiểm tra / sửa câu nguồn 1");
+            fx(()->{nodes(RadioButton.class).getFirst().fire();nodes(TextArea.class).getFirst().setText("Reviewed PDF source 1");button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
+            await(()->!busy()&&pdfWrites.get()==2);click("Tiếp tục");
+            fx(()->{check(button("Lưu bộ đề").isDisabled(),"Imported draft requires explicit approval");check(labels().indexOf("Reviewed PDF source 1")<labels().indexOf("Reviewed PDF source 2"),"Saving PDF source 2 before 1 preserves source order");return null;});
+            captureAtBothSizes("pdf-review");
+            System.out.println("PASS TASK008 PDF native HTTP_FIXTURE: multipart upload, preview no-write, missing answer validation, batch chapter classification, editable MCQ, provenance, explicit approval required");
+        }finally{pdfMode=false;java.nio.file.Files.deleteIfExists(file);}
+    }
     private static void shellGuards(int port)throws Exception{
         String previous=System.getProperty("quizai.api.base-url");System.setProperty("quizai.api.base-url","http://127.0.0.1:"+port);
         ShellController[] shell=new ShellController[1];
         try{
             fx(()->{FXMLLoader loader=new FXMLLoader(QuizBuilderBehavior.class.getResource("/fxml/shell.fxml"));root=loader.load();shell[0]=loader.getController();stage.getScene().setRoot(root);stage.setWidth(1280);stage.setHeight(800);field("Email của bạn").setText("teacher@fixture.invalid");field("Mật khẩu").setText("fixture-only");button("Đăng nhập").fire();return null;});
             await(()->labels().contains("Không gian giảng dạy"));
-            fx(()->{shell[0].navigate(Screen.BANK);return null;});await(()->!busy()&&has("+ Thêm câu hỏi"));
+            fx(()->{shell[0].navigate(Screen.BANK);return null;});await(()->!busy()&&has("Soạn / sửa / phân loại trong Tạo bộ đề"));
             captureAtBothSizes("bank");
-            fx(()->{check(nodes(TextArea.class).isEmpty(),"Shell bank has clean list");button("+ Thêm câu hỏi").fire();return null;});await(()->!busy()&&has("Lưu bản nháp"));
-            fx(()->{nodes(TextArea.class).getFirst().setText("Unsaved bank editor");Platform.runLater(()->answerDialog(ButtonType.CANCEL));shell[0].navigate(Screen.QUIZZES);check(nodes(TextArea.class).getFirst().getText().equals("Unsaved bank editor"),"Bank shell navigation cancel retains editor");Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Đăng xuất").fire();check(has("Lưu bản nháp"),"Bank logout cancellation");Platform.runLater(()->answerDialog(ButtonType.OK));shell[0].navigate(Screen.QUIZZES);return null;});
+            click("Chưa phân loại · 1 câu");click("Chưa phân loại · 1 câu");
+            fx(()->{check(has("Xem chi tiết")&&!has("Sửa")&&!has("Kiểm tra & duyệt"),"TASK008 legacy null classification remains reachable without mutation controls");field("Tìm câu hỏi").setText("absent");check(!has("Xem chi tiết"),"Browse search is scoped to current chapter");field("Tìm câu hỏi").clear();nodes(ToggleButton.class).stream().filter(b->b.getText().equals("Khó")).findFirst().orElseThrow().fire();check(!has("Xem chi tiết"),"Difficulty chip filters current chapter");nodes(ToggleButton.class).stream().filter(b->b.getText().equals("Tất cả độ khó")).findFirst().orElseThrow().fire();check(has("Xem chi tiết"),"Reset chip restores current chapter");return null;});
+            captureAtBothSizes("bank-questions");
+            fx(()->{check(nodes(TextArea.class).isEmpty()&&nodes(RadioButton.class).isEmpty()&&!has("+ Thêm câu hỏi"),"TASK008 shell bank is browse-only with no mutation controls");button("Soạn / sửa / phân loại trong Tạo bộ đề").fire();return null;});
             await(()->!busy()&&has("+ Tạo bộ đề"));captureAtBothSizes("quizzes");
-            click("+ Tạo bộ đề");await(()->!busy()&&has("Từ ngân hàng"));
+            click("+ Tạo bộ đề");await(()->!busy()&&has("Tạo thủ công"));click("Tạo thủ công");click("Từ ngân hàng");await(()->!busy());
             fx(()->{stage.setWidth(1280);stage.setHeight(800);return null;});
             await(()->stage.getScene().getWidth()>1200);
             fx(()->{title().setText("Unsaved shell fixture");snapshot("wizard-1280.png");stage.setWidth(1024);stage.setHeight(720);return null;});
@@ -144,13 +190,18 @@ public final class QuizBuilderBehavior {
         root.applyCss();root.layout();var image=stage.getScene().snapshot(null);
         java.awt.image.BufferedImage png=new java.awt.image.BufferedImage((int)image.getWidth(),(int)image.getHeight(),java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for(int y=0;y<png.getHeight();y++)for(int x=0;x<png.getWidth();x++)png.setRGB(x,y,image.getPixelReader().getArgb(x,y));
-        java.nio.file.Path folder=java.nio.file.Path.of("build",name.startsWith("wizard-")?"quiz-wizard-evidence":"task007-evidence");java.nio.file.Files.createDirectories(folder);javax.imageio.ImageIO.write(png,"png",folder.resolve(name).toFile());
+        java.nio.file.Path folder=java.nio.file.Path.of("build","task008-evidence");java.nio.file.Files.createDirectories(folder);javax.imageio.ImageIO.write(png,"png",folder.resolve(name).toFile());
         check(stage.isShowing(),"Native stage showing at capture");
     }
     private static void captureAtBothSizes(String prefix)throws Exception{
         fx(()->{stage.setWidth(1280);stage.setHeight(800);return null;});await(()->stage.getScene().getWidth()>1200);
         fx(()->{snapshot(prefix+"-1280.png");stage.setWidth(1024);stage.setHeight(720);return null;});await(()->stage.getScene().getWidth()<1100);
-        fx(()->{snapshot(prefix+"-1024.png");Button main=button(prefix.equals("bank")?"+ Thêm câu hỏi":"+ Tạo bộ đề");var b=main.localToScene(main.getBoundsInLocal());check(b.getMinX()>=0&&b.getMaxX()<=stage.getScene().getWidth()&&b.getMaxY()<=stage.getScene().getHeight(),"Primary action visible in small shell: "+prefix);return null;});
+        fx(()->{snapshot(prefix+"-1024.png");Button main=button(prefix.startsWith("bank")?"Soạn / sửa / phân loại trong Tạo bộ đề":prefix.equals("pdf-review")?"Lưu bộ đề":"+ Tạo bộ đề");var b=main.localToScene(main.getBoundsInLocal());check(b.getMinX()>=0&&b.getMaxX()<=stage.getScene().getWidth()&&b.getMaxY()<=stage.getScene().getHeight(),"Primary action visible in small shell: "+prefix);return null;});
+    }
+    private static void selectCatalog() throws Exception {
+        fx(()->{nodes(ComboBox.class).stream().filter(c->"Môn học *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();return null;});
+        await(()->!busy());
+        fx(()->{ComboBox<?> subject=nodes(ComboBox.class).stream().filter(c->"Môn học *".equals(c.getPromptText())).findFirst().orElseThrow();ComboBox<?> topic=nodes(ComboBox.class).stream().filter(c->"Chương / chuyên đề *".equals(c.getPromptText())).findFirst().orElseThrow();check(subject.getValue()!=null,"Catalog subject loaded for editor");check(!topic.getItems().isEmpty(),"Catalog topics loaded for editor");topic.getSelectionModel().selectFirst();check(topic.getValue()!=null,"Catalog topic selected for editor");return null;});
     }
     private static void answerDialog(ButtonType choice){for(Window w:List.copyOf(Window.getWindows()))if(w.isShowing()&&w.getScene().getRoot() instanceof DialogPane pane)((Button)pane.lookupButton(choice)).fire();}
     private static String bank(){return "{\"id\":\""+BANK+"\",\"name\":\"Fixture bank\"}";}

@@ -1,6 +1,17 @@
 # QuizAI Desktop V2 — current checkpoint
 
-Updated: 2026-11-22. Development checkpoint, not a completed product.
+Updated: 2026-11-30. Development checkpoint, not a completed product.
+
+## TASK-008 implementation checkpoint
+
+- New Admin shell destinations separate classroom dialogs, read-only subject/chapter/question browsing, three quiz creation sources and assignment list/form. Manual/review/version/approval and assignment preview/confirm/PUBLISHED ACK are implemented with REST; question-write ambiguity requires reconciliation.
+- Deterministic teacher PDF preview and chapter/full-subject Gemini preview endpoints were added using existing V2 tables and owner/role checks. PDF tests generate real PDFs; native import tests use localhost HTTP fixtures. AI remains disabled until private server key/model configuration and operator acceptance flag; REAL_GEMINI is NOT_RUN.
+- Latest full Java21 verification: **248 JUnit PASS, 3 FAIL, 0 SKIP**, plus **5/5 native JavaFX smoke/behavior tasks PASS** across Admin and Client. Full build exit1: three historical archive-checksum tests see CRLF workspace bytes instead of the signed LF Git blob. Confirmed by byte/hash comparison; no archive/migration/checksum assertion was modified to mask it.
+- An isolated copy of current source using Git's LF newline convention subsequently completed the full build: **251 JUnit PASS, 0 FAIL, 0 SKIP**, exit0. Original checkout bytes remain untouched; this isolates the checksum failures to checkout newline handling. Evidence and the distinction between these two builds are recorded in TASK-008 results.
+- Default no-database backend startup verified on localhost and stopped. V2 DB startup, REAL_TEST_DB, REAL_DEV_GUI and REAL_GEMINI NOT_RUN: no process credentials/key. Migrations in both histories remain unchanged; no DB/SQL/seed/reset/commit/push occurred.
+- Additional native workflow acceptance now passes catalog create/reuse, three manual questions across two chapters, reopening an existing draft, AI-positive fixture review/provenance/approval/save and picker-to-assignment with quiz reuse/draft reconciliation. Final native suite **6/6 tasks PASS**. These remain localhost fixtures; physical keyboard delivery and real DB/Gemini acceptance are unverified. See [TASK-008 implementation results, acceptance matrix and screenshots](task008-teacher-redesign/IMPLEMENTATION_RESULTS.md).
+
+Historical checkpoints below describe earlier verification; the TASK-008 section above is current where UI/status differs.
 
 ## Verified backend and schema
 

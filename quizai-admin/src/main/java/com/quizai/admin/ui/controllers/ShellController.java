@@ -22,6 +22,7 @@ public final class ShellController {
     private Screen currentScreen;
     public boolean confirmLeave(){
         if(current instanceof QuizBuilderController builder)return builder.confirmLeave();
+        if(current instanceof TeacherWorkspaceController teacher)return teacher.confirmLeave();
         return !(current instanceof QuestionBankController bank)||bank.confirmLeave();
     }
 
@@ -39,9 +40,11 @@ public final class ShellController {
         if(!confirmLeave()){if(currentScreen!=null)sidebarController.select(currentScreen);return;}
         if(api.currentUser()==null){showAuth();return;}closeView();
         try{
-            ViewLoader.LoadedView view=ViewLoader.load(screen==Screen.QUIZZES?"/fxml/quiz-builder.fxml":screen==Screen.BANK?"/fxml/question-bank.fxml":"/fxml/workspace.fxml");current=view.controller();
+            ViewLoader.LoadedView view=ViewLoader.load(screen==Screen.QUIZZES?"/fxml/quiz-builder.fxml":screen==Screen.BANK?"/fxml/bank-browse.fxml":screen==Screen.CLASSES?"/fxml/class-management.fxml":"/fxml/workspace.fxml");current=view.controller();
             if(current instanceof QuizBuilderController builder)builder.configure(api,this::showAuth,id->{assignmentQuizId=id;navigate(Screen.ASSIGN);});
             else if(current instanceof QuestionBankController bank)bank.configure(api,this::showAuth);
+            else if(current instanceof BankBrowseController bank)bank.configure(api,this::showAuth,()->navigate(Screen.QUIZZES));
+            else if(current instanceof ClassManagementController classes)classes.configure(api,this::showAuth);
             else {
                 TeacherWorkspaceController teacher=(TeacherWorkspaceController)current;
                 teacher.setAssignmentQuizId(assignmentQuizId);

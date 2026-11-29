@@ -54,6 +54,7 @@ public final class TeacherBehavior {
     private static final AtomicInteger memberReads=new AtomicInteger(),resultReads=new AtomicInteger();
     private static final AtomicBoolean assignmentMode=new AtomicBoolean(),published=new AtomicBoolean();
     private static final AtomicReference<String> assignmentBody=new AtomicReference<>();
+    private static volatile boolean rejectAssignment;
     private static Stage stage;
     private static Parent view;
     private static AutoCloseable controller;
@@ -195,6 +196,7 @@ public final class TeacherBehavior {
     private static void assignmentCreatePublishAndResultsUseServerState(QuizApiClient api) throws Exception {
         api.v2().createQuiz("Historical version quiz",List.of(UUID.fromString(OLD))).get(5,TimeUnit.SECONDS);
         assignmentMode.set(true);open(api,Screen.ASSIGN);
+        await(()->!progress()&&hasButton("+ Giao bài"),"separate assignment list");click("+ Giao bài");
         await(()->!progress()&&hasCombo("teacher-assignment-class"),"assignment form load");
         fx(()->{combo("teacher-assignment-class").getSelectionModel().selectFirst();return null;});
         await(()->memberReads.get()==1&&!progress()&&hasCheckBox("first-class@fixture.invalid"),"first class members");
@@ -212,12 +214,17 @@ public final class TeacherBehavior {
             combo("teacher-assignment-release-mode").getSelectionModel().selectFirst();
             checkBox("Giao cho tất cả thành viên hiện tại").fire();
             checkBox("selected-recipient@fixture.invalid").fire();
-            button("Tạo bản nháp bài giao").fire();return null;
+            button("Xem trước bộ đề").fire();return null;
         });
-        await(()->assignmentBody.get()!=null&&!progress()&&hasButton("Giao bài / đóng băng đề"),"created draft assignment reload");
-        check(fx(()->labelText().contains("Fixture assigned test")&&labelText().contains("DRAFT")&&labelText().contains("35 phút · 3 lượt")),"Created assignment must render server draft configuration");
-        click("Giao bài / đóng băng đề");
-        await(()->published.get()&&!progress()&&labelText().contains("PUBLISHED")&&!hasButton("Giao bài / đóng băng đề"),"publish and canonical assignment reload");
+        await(()->!progress()&&labelText().contains("Approved historical fixture"),"preview resolves exact historical quiz versions");
+        captureAssignment("assignment-form");
+        fx(()->{Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Về danh sách bài giao").fire();check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Inline Back cancellation preserves assignment input");Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Kiểm tra & giao bài").fire();check(assignmentBody.get()==null&&!published.get(),"Cancel final confirmation must not create or publish");return null;});
+        rejectAssignment=true;fx(()->{Platform.runLater(()->answerDialog(ButtonType.OK));button("Kiểm tra & giao bài").fire();return null;});
+        await(()->!progress()&&labelText().contains("Máy chủ từ chối cấu hình"),"definite 400 retains correctable form");
+        rejectAssignment=false;fx(()->{check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Rejected assignment keeps input for correction");Platform.runLater(()->answerDialog(ButtonType.OK));button("Kiểm tra & giao bài").fire();return null;});
+        await(()->published.get()&&!progress()&&labelText().contains("Đã giao")&&!hasButton("Giao bài / đóng băng đề"),"publish and canonical assignment reload");
+        check(fx(()->labelText().contains("Fixture assigned test")&&labelText().contains("35 phút · 3 lượt")),"Published assignment renders server configuration");
+        captureAssignment("assignments");
         click("Xem kết quả");
         await(()->resultReads.get()==1&&!progress()&&labelText().contains("selected-recipient@fixture.invalid"),"server assignment results");
         check(fx(()->labelText().contains("Điểm cao nhất: 7.5 / 10")&&labelText().contains("Lượt 1 · SUBMITTED · 7.5 / 10")),"Result controls must display server best score and attempt history");
@@ -228,11 +235,18 @@ public final class TeacherBehavior {
         fx(()->{
             if(controller!=null)controller.close();if(stage!=null)stage.close();
             FXMLLoader loader=new FXMLLoader(TeacherBehavior.class.getResource(screen==Screen.BANK?"/fxml/question-bank.fxml":"/fxml/workspace.fxml"));view=loader.load();controller=loader.getController();
-            stage=new Stage();stage.setScene(new Scene(view,1280,850));stage.show();view.applyCss();view.layout();
+            stage=new Stage();view.getStyleClass().add("theme-light");Scene scene=new Scene(view,1280,850);scene.getStylesheets().add(TeacherBehavior.class.getResource("/css/theme.css").toExternalForm());stage.setScene(scene);stage.show();view.applyCss();view.layout();
             check(stage.isShowing(),"Native teacher stage must be showing");
             if(controller instanceof QuestionBankController bank)bank.configure(api,()->{throw new AssertionError("Unexpected session expiry");});
             else ((TeacherWorkspaceController)controller).configure(api,()->{throw new AssertionError("Unexpected session expiry");},screen,s->{});return null;
         });
+    }
+    private static void captureAssignment(String prefix)throws Exception{
+        for(int width:new int[]{1280,1024}){
+            fx(()->{stage.setWidth(width);stage.setHeight(width==1280?800:720);return null;});
+            await(()->width==1280?stage.getScene().getWidth()>1200:stage.getScene().getWidth()<1100,"native assignment resize");
+            fx(()->{view.applyCss();view.layout();var snapshot=stage.getScene().snapshot(null);var png=new java.awt.image.BufferedImage((int)snapshot.getWidth(),(int)snapshot.getHeight(),java.awt.image.BufferedImage.TYPE_INT_ARGB);for(int y=0;y<png.getHeight();y++)for(int x=0;x<png.getWidth();x++)png.setRGB(x,y,snapshot.getPixelReader().getArgb(x,y));var folder=java.nio.file.Path.of("build","task008-evidence");java.nio.file.Files.createDirectories(folder);javax.imageio.ImageIO.write(png,"png",folder.resolve(prefix+"-"+width+".png").toFile());check(stage.isShowing(),"Native assignment stage showing at capture");return null;});
+        }
     }
     private static void selectBank(String id) throws Exception {fx(()->{ComboBox<?> filter=combo("teacher-bank-filter");for(int i=0;i<filter.getItems().size();i++)if(Objects.equals(((Bank)filter.getItems().get(i)).id(),UUID.fromString(id))){filter.getSelectionModel().select(i);return null;}throw new AssertionError("Bank missing: "+id);});}
     private static void click(String text) throws Exception {fx(()->{Button value=button(text);check(!value.isDisabled(),"Button disabled: "+text);value.fire();return null;});}
@@ -294,7 +308,7 @@ public final class TeacherBehavior {
                     requireString(input,"answerReleaseMode","AFTER_VALID_SUBMISSION");
                     check(input.contains("\"durationMinutes\":35")&&input.contains("\"maxAttempts\":3"),"Assignment duration/max attempts request");
                     check(input.contains("\"studentIds\":[\""+LATEST+"\"]")&&!input.contains(OTHER_STUDENT)&&!input.contains(OLD),"Only explicitly selected current-class recipient must be posted");
-                    assignmentBody.set(input);output=assignment();
+                    if(rejectAssignment){status=400;output="{}";}else{assignmentBody.set(input);output=assignment();}
                 }
                 else if(path.equals("/api/v2/teacher/assignments")&&method.equals("GET"))output=assignmentBody.get()==null?"[]":"["+assignment()+"]";
                 else if(path.equals("/api/v2/teacher/assignments/"+ASSIGNMENT+"/publish")&&method.equals("POST")){

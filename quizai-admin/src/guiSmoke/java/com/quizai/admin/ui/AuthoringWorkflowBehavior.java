@@ -1,0 +1,325 @@
+package com.quizai.admin.ui;
+
+import com.quizai.admin.ui.components.QuestionPicker;
+import com.quizai.admin.ui.controllers.QuizBuilderController;
+import com.quizai.admin.ui.controllers.TeacherWorkspaceController;
+import com.quizai.admin.ui.navigation.Screen;
+import com.quizai.common.api.QuizApiClient;
+import com.quizai.common.api.ApiModels.CatalogItem;
+import com.sun.net.httpserver.*;
+import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.*;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.stage.*;
+
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
+import java.util.function.BooleanSupplier;
+
+/** Native controls with strict, isolated loopback HTTP fixtures. Never real Gemini or database evidence. */
+public final class AuthoringWorkflowBehavior {
+    private static final String OWNER=id(1), BANK=id(2), SUBJECT=id(3), TOPIC1=id(4), TOPIC2=id(5), TOPIC3=id(6), CLASS=id(7);
+    private static final String SUBJECT_NAME="Native catalog subject", CHAPTER1="Native chapter one", CHAPTER2="Native chapter two", CHAPTER3="Native chapter three";
+    private static final Fixture fixture=new Fixture();
+    private static Parent root;
+    private static Stage stage;
+    private static AutoCloseable controller;
+    private static QuizApiClient api;
+
+    public static void main(String[] args) throws Exception {
+        HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/",fixture::respond);server.start();
+        Platform.startup(()->Platform.setImplicitExit(false));
+        try {
+            api=new QuizApiClient(URI.create("http://127.0.0.1:"+server.getAddress().getPort()),"TEACHER");
+            api.login("teacher@fixture.invalid","fixture-only").get(5,TimeUnit.SECONDS);
+            manualCatalogAndThreeQuestions();
+            recoverExistingDraft();
+            aiPreviewReviewAndSave();
+            selectedQuestionsAssignmentAndReconciliation();
+            keyboardCatalogDialogs();
+            check(fixture.failure.get()==null,"Fixture contract error: "+fixture.failure.get());
+            System.out.println("AUTHORING_WORKFLOW_NATIVE_HTTP_FIXTURE_PASS: catalog create/reuse; three manual questions/two chapters; recovered exact-version draft approval; AI-positive fixture/three chapters/distribution/provenance/order; chosen-question assignment/confirmation/quiz reuse/draft reconcile/publish. NO REAL_GEMINI OR DATABASE CLAIM.");
+        } finally {
+            fx(()->{for(Window window:List.copyOf(Window.getWindows()))if(window.isShowing()&&window.getScene().getRoot() instanceof DialogPane pane){Node cancel=pane.lookupButton(ButtonType.CANCEL);if(cancel instanceof Button button)button.fire();}if(controller!=null)controller.close();if(stage!=null)stage.close();return null;});
+            server.stop(0);Platform.exit();
+        }
+    }
+
+    private static void manualCatalogAndThreeQuestions() throws Exception {
+        openBuilder();start("Three manual questions");click("Tạo thủ công");
+        catalogDialog("+ Môn học",SUBJECT_NAME);
+        await(()->!busy()&&catalog("Môn học *").getValue()!=null,"created subject selected");
+        check(fixture.subjectPosts.get()==1,"One catalog subject POST");
+        catalogDialog("+ Môn học",SUBJECT_NAME.toUpperCase(Locale.ROOT));
+        await(()->!busy(),"reuse subject");check(fixture.subjectPosts.get()==1,"Existing subject must be reused without a second POST");
+        catalogDialog("+ Chương",CHAPTER1);await(()->!busy()&&catalog("Chương / chuyên đề *").getValue()!=null,"first chapter selected");
+        catalogDialog("+ Chương",CHAPTER1.toUpperCase(Locale.ROOT));await(()->!busy(),"reuse chapter");
+        check(fixture.topicPosts.get()==1,"Existing chapter must be reused without a second POST");
+        fillManual("Manual question one",0);saveQuestion(1);
+        assertEditorContext(TOPIC1);
+        catalogDialog("+ Chương",CHAPTER2);await(()->!busy()&&selectedId("Chương / chuyên đề *").equals(TOPIC2),"second chapter selected");
+        fillManual("Manual question two",1);saveQuestion(2);assertEditorContext(TOPIC2);
+        fillManual("Manual question three",2);saveQuestion(3);assertEditorContext(TOPIC2);
+        check(fixture.subjectPosts.get()==1&&fixture.topicPosts.get()==2,"Catalog creates once and reuses shared entries");
+        click("Tiếp tục");
+        fx(()->{check(button("Lưu bộ đề").isDisabled(),"All three manual drafts need explicit approval");return null;});
+        captureBoth("authoring-manual-review",false);
+        approveAll(3);
+        click("Lưu bộ đề");await(()->!busy()&&has("Về danh sách bộ đề"),"manual quiz ACK");
+        List<String> expected=List.of(fixture.versionForStem("Manual question one"),fixture.versionForStem("Manual question two"),fixture.versionForStem("Manual question three"));
+        check(fixture.versionsForQuiz("Three manual questions").equals(expected),"Manual quiz must contain exact approved versions in authored order");
+        check(fixture.topicForStem("Manual question one").equals(TOPIC1)&&fixture.topicForStem("Manual question two").equals(TOPIC2)&&fixture.topicForStem("Manual question three").equals(TOPIC2),"Per-question chapter metadata survives context retention");
+        System.out.println("PASS native catalog create/reuse and three manual questions across two retained chapters, explicit approval/save");
+    }
+
+    private static void recoverExistingDraft() throws Exception {
+        fixture.seedDraft();int writes=fixture.questionPosts.get(), approvals=fixture.approvals.get();
+        openBuilder();start("Recovered draft quiz");click("Tạo thủ công");click("Từ ngân hàng");
+        await(()->!busy()&&has("Đưa vào bước kiểm tra"),"existing draft in bank");
+        clickInCard("Recovered existing draft","Đưa vào bước kiểm tra");
+        await(()->!busy(),"draft selected");click("Tiếp tục");
+        fx(()->{check(button("Lưu bộ đề").isDisabled(),"Recovered DRAFT cannot be saved without approval");return null;});
+        click("Kiểm tra & duyệt");click("Xác nhận duyệt phiên bản 3");
+        await(()->!busy()&&fixture.approvals.get()==approvals+1,"exact recovered version approval");
+        check(fixture.approvalIds.getLast().equals(id(81)),"Approve the recovered version ID, without creating a replacement");
+        check(fixture.questionPosts.get()==writes,"Recovering an existing draft must not POST a new question");
+        click("Lưu bộ đề");await(()->!busy()&&has("Về danh sách bộ đề"),"recovered quiz ACK");
+        check(fixture.versionsForQuiz("Recovered draft quiz").equals(List.of(id(81))),"Saved recovered quiz must reference the exact approved draft version");
+        System.out.println("PASS native existing DRAFT recovery via bank review with exact-version approval and no duplicate question");
+    }
+
+    private static void aiPreviewReviewAndSave() throws Exception {
+        fixture.seedThirdChapter();int writes=fixture.questionPosts.get(), quizzes=fixture.quizPosts.get();
+        openBuilder();start("AI fixture quiz");click("Tạo bằng AI");
+        await(()->!busy()&&has("Tạo câu hỏi xem trước")&&!button("Tạo câu hỏi xem trước").isDisabled(),"fixture AI availability true");
+        fx(()->{combo("Chọn môn học trước").getSelectionModel().selectFirst();return null;});
+        await(()->!busy()&&nodes(CheckBox.class).stream().filter(c->c.getText().startsWith("Native chapter")).count()==3,"three AI chapters");
+        fx(()->{
+            radio("Toàn bộ môn").fire();setTotalQuestions(5);
+            area("Yêu cầu chung cho AI").setText("Common native fixture prompt");
+            area("Prompt riêng cho "+CHAPTER1).setText("Chapter one fixture prompt");
+            area("Prompt riêng cho "+CHAPTER2).setText("Chapter two fixture prompt");
+            area("Prompt riêng cho "+CHAPTER3).setText("Chapter three fixture prompt");
+            check(labels().contains(CHAPTER1+": 2 câu")&&labels().contains(CHAPTER2+": 2 câu")&&labels().contains(CHAPTER3+": 1 câu"),"Whole-subject allocation should show 2/2/1 before generation");return null;
+        });
+        captureBoth("authoring-ai-allocation",true);
+        fx(()->{button("Tạo câu hỏi xem trước").fire();button("Tạo câu hỏi xem trước").fire();return null;});
+        await(()->!busy()&&has("Kiểm tra / sửa câu nguồn 5"),"AI fixture preview");
+        check(fixture.generationPosts.get()==1,"AI double-click sends one generation request");
+        check(fixture.questionPosts.get()==writes&&fixture.quizPosts.get()==quizzes,"AI preview must not persist a question or quiz");
+        check(fixture.generationRequest!=null,"AI fixture received allocation request");
+        List<?> chapters=list(fixture.generationRequest,"chapters");
+        check(chapters.size()==3&&map(chapters.get(0)).get("topicId").equals(TOPIC1)&&map(chapters.get(1)).get("topicId").equals(TOPIC2)&&map(chapters.get(2)).get("topicId").equals(TOPIC3),"Generation uses the three actual catalog IDs in order");
+        check(List.of(map(chapters.get(0)).get("count"),map(chapters.get(1)).get("count"),map(chapters.get(2)).get("count")).equals(List.of(2L,2L,1L)),"Generation request distribution is 2/2/1");
+        check(fixture.generationRequest.get("prompt").equals("Common native fixture prompt")&&map(chapters.get(2)).get("prompt").equals("Chapter three fixture prompt"),"Common and chapter-specific prompts reach actual HTTP transport");
+        captureBoth("authoring-ai-preview",false);
+        for(int sourceIndex=5;sourceIndex>=1;sourceIndex--){
+            int n=sourceIndex;click("Kiểm tra / sửa câu nguồn "+n);
+            fx(()->{
+                combo("Ngân hàng lưu câu *").getSelectionModel().selectFirst();
+                area("Nội dung câu hỏi *").setText("Reviewed AI question "+n);
+                check(nodes(RadioButton.class).stream().filter(RadioButton::isSelected).count()==1,"AI editor preserves exactly one provider answer for review");
+                if(n==5){ComboBox<?> difficulty=nodes(ComboBox.class).stream().filter(c->c.getItems().contains("HARD")).findFirst().orElseThrow();difficulty.getSelectionModel().select(difficulty.getItems().indexOf("HARD"));}
+                return null;
+            });
+            saveQuestion(writes+6-n);
+        }
+        click("Tiếp tục");
+        fx(()->{String text=labels();for(int i=1;i<5;i++)check(text.indexOf("Reviewed AI question "+i)<text.indexOf("Reviewed AI question "+(i+1)),"Saving reverse-order previews must preserve source order in review");check(button("Lưu bộ đề").isDisabled(),"AI drafts require explicit teacher approval");return null;});
+        captureBoth("authoring-ai-review",false);approveAll(5);
+        click("Lưu bộ đề");await(()->!busy()&&has("Về danh sách bộ đề"),"AI quiz ACK");
+        List<String> expected=new ArrayList<>();for(int i=1;i<=5;i++){
+            Map<String,Object> q=fixture.questionForStem("Reviewed AI question "+i);expected.add((String)q.get("versionId"));
+            check(q.get("origin").equals("AI"),"Reviewed AI question provenance must be AI");
+            check(Objects.equals(q.get("topicId"),i<=2?TOPIC1:i<=4?TOPIC2:TOPIC3),"AI question chapter assignment is preserved");
+        }
+        check(fixture.versionsForQuiz("AI fixture quiz").equals(expected),"AI quiz keeps exact approved source order");
+        check(fixture.questionForStem("Reviewed AI question 5").get("difficulty").equals("HARD"),"AI editor difficulty changes are persisted");
+        System.out.println("PASS native AI-POSITIVE HTTP_FIXTURE ONLY: availability, whole-subject three-chapter 2/2/1 allocation, prompts, preview no writes, edit/provenance/exact approval/order/save; NOT REAL_GEMINI");
+    }
+
+    private static void selectedQuestionsAssignmentAndReconciliation() throws Exception {
+        int quizzes=fixture.quizPosts.get();openAssignments();click("+ Giao bài");
+        fx(()->{comboById("teacher-assignment-class").getSelectionModel().selectFirst();field("Tên bài kiểm tra").setText("Picked assignment");field("Mở: yyyy-MM-dd HH:mm").setText("2098-04-05 09:00");field("Đóng: yyyy-MM-dd HH:mm").setText("2098-04-05 10:00");return null;});
+        await(()->!busy()&&labels().contains("2 thành viên hiện tại"),"assignment members");
+        click("Chọn câu hỏi theo môn / chương");
+        await(()->nodes(QuestionPicker.class).stream().anyMatch(p->!p.isDisabled()),"question picker ready");
+        fx(()->{combo("Chọn môn học").getSelectionModel().selectFirst();return null;});
+        await(()->nodes(QuestionPicker.class).stream().anyMatch(p->!p.isDisabled())&&hasCheck(CHAPTER2),"picker chapters");
+        fx(()->{checkbox(CHAPTER1).fire();checkbox(CHAPTER2).fire();field("Tìm câu hỏi đã duyệt").setText("Manual question");
+            check(nodes(CheckBox.class).stream().anyMatch(c->c.getText().startsWith("Manual question one")),"Approved question appears in picker");
+            nodes(CheckBox.class).stream().filter(c->c.getText().startsWith("Manual question one")).findFirst().orElseThrow().fire();
+            nodes(CheckBox.class).stream().filter(c->c.getText().startsWith("Manual question two")).findFirst().orElseThrow().fire();return null;});
+        click("Dùng các câu đã chọn");
+        fx(()->{String preview=labels();check(preview.contains("1. Manual question one")&&preview.contains("2. Manual question two"),"Assignment shows final selected question order");for(String stem:List.of("Manual question one","Manual question two"))for(int i=1;i<=4;i++)check(preview.contains(stem+" option "+i),"Final assignment preview shows every MCQ choice before confirmation");return null;});
+        captureBoth("authoring-assignment-chosen",true);
+        confirmAction("Kiểm tra & giao bài",ButtonType.CANCEL);
+        check(fixture.quizPosts.get()==quizzes&&fixture.assignmentPosts.get()==0&&fixture.publishPosts.get()==0,"Final confirm cancel performs no writes");
+        fixture.rejectAssignmentOnce=true;confirmAction("Kiểm tra & giao bài",ButtonType.OK);
+        await(()->!busy()&&fixture.assignmentPosts.get()==1,"rejected assignment ACK");
+        check(fixture.quizPosts.get()==quizzes+1&&fixture.publishPosts.get()==0,"First rejected assignment retains one reusable selected-question quiz");
+        confirmAction("Kiểm tra & giao bài",ButtonType.OK);
+        await(()->!busy()&&fixture.assignmentPosts.get()==2&&fixture.publishPosts.get()==1,"uncertain publish");
+        check(fixture.quizPosts.get()==quizzes+1,"Explicit retry reuses prepared quiz instead of duplicating it");
+        check(fixture.assignment!=null&&fixture.assignment.get("status").equals("DRAFT"),"Failed publish leaves acknowledged server draft");
+        click("Kiểm tra & giao bài");
+        check(fixture.assignmentPosts.get()==2&&fixture.publishPosts.get()==1,"Uncertain publish cannot blindly create another assignment");
+        confirmAction("Về danh sách bài giao",ButtonType.OK);click("Làm mới");
+        await(()->!busy()&&has("Giao bài / đóng băng đề"),"reconcile existing server draft");
+        confirmAction("Giao bài / đóng băng đề",ButtonType.OK);
+        await(()->!busy()&&fixture.publishPosts.get()==2&&labels().contains("Đã giao"),"publish reconciled draft");
+        check(fixture.quizPosts.get()==quizzes+1&&fixture.assignmentPosts.get()==2,"Reconciliation publishes existing draft without another quiz/assignment create");
+        check(fixture.versionsForQuiz("Picked assignment").equals(List.of(fixture.versionForStem("Manual question one"),fixture.versionForStem("Manual question two"))),"Chosen-question quiz uses exact ordered approved IDs");
+        check(fixture.assignmentRequest.get("classId").equals(CLASS)&&!fixture.assignmentRequest.containsKey("studentIds"),"Assignment targets all current members of the selected class");
+        check(fixture.assignmentRequest.get("scoreReleaseAt")==null&&fixture.assignmentRequest.get("answerReleaseAt")==null,"Default score/answer releases remain private");
+        captureBoth("authoring-assignment-published",false);
+        System.out.println("PASS native selected-question assignment: final confirm/cancel, quiz reuse after422, draft reconciliation after503 publish, exact IDs/order and confirmed publish");
+    }
+
+    private static void keyboardCatalogDialogs() throws Exception {
+        int subjectPosts=fixture.subjectPosts.get(),topicPosts=fixture.topicPosts.get();
+        openBuilder();start("Keyboard dialog fixture");click("Tạo thủ công");
+        keyboardDialog("+ Môn học",SUBJECT_NAME,KeyCode.ENTER);
+        await(()->dialog()==null&&!busy()&&selectedId("Môn học *").equals(SUBJECT),"native Enter accepts catalog dialog");
+        keyboardDialog("+ Chương","Cancelled keyboard chapter",KeyCode.ESCAPE);
+        await(()->dialog()==null&&!busy(),"native Escape cancels catalog dialog");
+        check(fixture.subjectPosts.get()==subjectPosts&&fixture.topicPosts.get()==topicPosts,"Keyboard reuse/cancel must not create catalog records");
+        fx(()->{check(field("Tên bộ đề").getText().equals("Keyboard dialog fixture"),"Dialog Escape preserves builder input");return null;});
+        System.out.println("PASS focused JavaFX Enter/Escape event dispatch to actual dialog editor; reuse/cancel performs no extra catalog POST (physical Robot input delivery NOT_VERIFIED)");
+    }
+    private static void keyboardDialog(String action,String value,KeyCode key) throws Exception {
+        CompletableFuture<Void> sent=new CompletableFuture<>();
+        fx(()->{
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+            new AnimationTimer(){TextField editor;public void handle(long now){try{
+                if(System.nanoTime()>deadline)throw new AssertionError("Native dialog focus timeout: "+action);
+                DialogPane pane=dialog();if(pane==null)return;
+                if(editor==null){editor=walkNodes(pane,TextField.class).getFirst();editor.setText(value);pane.getScene().getWindow().requestFocus();editor.requestFocus();return;}
+                if(!editor.isFocused()||!pane.getScene().getWindow().isFocused())return;
+                stop();TextField target=editor;
+                Platform.runLater(()->{try{target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED,"","",key,false,false,false,false));target.fireEvent(new KeyEvent(KeyEvent.KEY_RELEASED,"","",key,false,false,false,false));sent.complete(null);}catch(Throwable error){sent.completeExceptionally(error);}});
+            }catch(Throwable error){stop();sent.completeExceptionally(error);}}}.start();
+            Platform.runLater(()->button(action).fire());return null;
+        });
+        sent.get(10,TimeUnit.SECONDS);
+    }
+    @SuppressWarnings("unchecked") private static void setTotalQuestions(int value){((Spinner<Integer>)nodes(Spinner.class).getFirst()).getValueFactory().setValue(value);}
+
+    private static void openBuilder() throws Exception {open("/fxml/quiz-builder.fxml");fx(()->{((QuizBuilderController)controller).configure(api,()->{throw new AssertionError("Unexpected session expiry");},id->{});return null;});await(()->!busy()&&has("+ Tạo bộ đề"),"builder list");}
+    private static void openAssignments() throws Exception {open("/fxml/workspace.fxml");fx(()->{((TeacherWorkspaceController)controller).configure(api,()->{throw new AssertionError("Unexpected expiry");},Screen.ASSIGN,s->{});return null;});await(()->!busy()&&has("+ Giao bài"),"assignment list");}
+    private static void open(String resource) throws Exception {fx(()->{if(controller!=null)controller.close();if(stage!=null)stage.close();FXMLLoader loader=new FXMLLoader(AuthoringWorkflowBehavior.class.getResource(resource));root=loader.load();root.getStyleClass().add("theme-light");controller=(AutoCloseable)loader.getController();stage=new Stage();Scene scene=new Scene(root,1024,720);scene.getStylesheets().add(AuthoringWorkflowBehavior.class.getResource("/css/theme.css").toExternalForm());stage.setTitle("TASK008 authoring — HTTP FIXTURE ONLY");stage.setScene(scene);stage.show();return null;});}
+    private static void start(String name) throws Exception {click("+ Tạo bộ đề");await(()->!busy()&&has("Tạo thủ công"),"source choices");fx(()->{field("Tên bộ đề").setText(name);return null;});}
+    private static void catalogDialog(String action,String value) throws Exception {fx(()->{Platform.runLater(()->{DialogPane pane=dialog();check(pane!=null,"Catalog dialog opened");walkNodes(pane,TextField.class).getFirst().setText(value);((Button)pane.lookupButton(ButtonType.OK)).fire();});button(action).fire();return null;});}
+    private static void fillManual(String stem,int correct) throws Exception {fx(()->{area("Nội dung câu hỏi *").setText(stem);combo("Ngân hàng lưu câu *").getSelectionModel().selectFirst();List<TextField> options=nodes(TextField.class).stream().filter(f->"Nội dung lựa chọn".equals(f.getPromptText())).toList();check(options.size()==4,"Four manual choices by default");for(int i=0;i<4;i++)options.get(i).setText(stem+" option "+(i+1));nodes(RadioButton.class).get(correct).fire();return null;});}
+    private static void saveQuestion(int expectedWrites) throws Exception {click("Lưu câu hỏi (chờ duyệt)");await(()->!busy()&&fixture.questionPosts.get()==expectedWrites,"question save ACK "+expectedWrites);}
+    private static void assertEditorContext(String topic) throws Exception {fx(()->{check(selectedId("Môn học *").equals(SUBJECT)&&selectedId("Chương / chuyên đề *").equals(topic),"Next editor retains subject and chapter context");check(combo("Ngân hàng lưu câu *").getValue()!=null,"Next editor retains bank");return null;});}
+    private static void approveAll(int count) throws Exception {for(int i=0;i<count;i++){click("Kiểm tra & duyệt");fx(()->{Button approve=nodes(Button.class).stream().filter(b->b.getText().startsWith("Xác nhận duyệt phiên bản")).findFirst().orElseThrow();approve.fire();return null;});await(()->!busy(),"explicit question approval");}fx(()->{check(!button("Lưu bộ đề").isDisabled(),"Only acknowledged approved versions enable save");return null;});}
+    private static void confirmAction(String action,ButtonType answer) throws Exception {fx(()->{Platform.runLater(()->{DialogPane pane=dialog();check(pane!=null,"Expected confirmation: "+action);((Button)pane.lookupButton(answer)).fire();});button(action).fire();return null;});}
+    private static void clickInCard(String text,String action) throws Exception {fx(()->{for(Node node:nodes(Parent.class)){if(node.getStyleClass().contains("card")&&walkNodes(node,Label.class).stream().anyMatch(l->l.getText().equals(text))){for(Button b:walkNodes(node,Button.class))if(b.getText().equals(action)){b.fire();return null;}}}throw new AssertionError("Missing card action "+action+" for "+text);});}
+    private static void captureBoth(String prefix,boolean bottom) throws Exception {for(int[] size:new int[][]{{1024,720},{1280,800}}){fx(()->{stage.setWidth(size[0]);stage.setHeight(size[1]);if(bottom)nodes(ScrollPane.class).getFirst().setVvalue(1);return null;});await(()->stage.getScene().getWidth()>size[0]-60&&stage.getScene().getWidth()<=size[0],"native resize");fx(()->{root.applyCss();root.layout();var image=stage.getScene().snapshot(null);BufferedImage png=new BufferedImage((int)image.getWidth(),(int)image.getHeight(),BufferedImage.TYPE_INT_ARGB);for(int y=0;y<png.getHeight();y++)for(int x=0;x<png.getWidth();x++)png.setRGB(x,y,image.getPixelReader().getArgb(x,y));Path folder=Path.of("build","task008-evidence");Files.createDirectories(folder);ImageIO.write(png,"png",folder.resolve(prefix+"-"+size[0]+"x"+size[1]+".png").toFile());check(stage.isShowing(),"Native stage visible at capture");return null;});}}
+    private static DialogPane dialog(){return Window.getWindows().stream().filter(Window::isShowing).map(w->w.getScene().getRoot()).filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElse(null);}
+    private static ComboBox<?> combo(String prompt){return nodes(ComboBox.class).stream().filter(c->prompt.equals(c.getPromptText())).findFirst().orElseThrow(()->new AssertionError("Missing combo "+prompt));}
+    private static ComboBox<?> comboById(String id){return nodes(ComboBox.class).stream().filter(c->id.equals(c.getId())).findFirst().orElseThrow();}
+    @SuppressWarnings("unchecked") private static ComboBox<CatalogItem> catalog(String prompt){return (ComboBox<CatalogItem>)combo(prompt);}
+    private static String selectedId(String prompt){CatalogItem value=catalog(prompt).getValue();return value==null?"":value.id().toString();}
+    private static TextField field(String prompt){return nodes(TextField.class).stream().filter(f->prompt.equals(f.getPromptText())).findFirst().orElseThrow(()->new AssertionError("Missing field "+prompt));}
+    private static TextArea area(String prompt){return nodes(TextArea.class).stream().filter(f->prompt.equals(f.getPromptText())).findFirst().orElseThrow(()->new AssertionError("Missing area "+prompt));}
+    private static RadioButton radio(String text){return nodes(RadioButton.class).stream().filter(r->text.equals(r.getText())).findFirst().orElseThrow();}
+    private static CheckBox checkbox(String text){return nodes(CheckBox.class).stream().filter(c->text.equals(c.getText())).findFirst().orElseThrow();}
+    private static boolean hasCheck(String text){return nodes(CheckBox.class).stream().anyMatch(c->text.equals(c.getText()));}
+    private static Button button(String text){return nodes(Button.class).stream().filter(b->text.equals(b.getText())).findFirst().orElseThrow(()->new AssertionError("Missing button "+text));}
+    private static boolean has(String text){return nodes(Button.class).stream().anyMatch(b->text.equals(b.getText()));}
+    private static void click(String text) throws Exception {fx(()->{Button b=button(text);check(!b.isDisabled(),"Disabled button "+text);b.fire();return null;});}
+    private static boolean busy(){return nodes(ProgressIndicator.class).stream().anyMatch(Node::isVisible);}
+    private static String labels(){return nodes(Label.class).stream().map(Label::getText).reduce("",(a,b)->a+"\n"+b);}
+    private static <T extends Node> List<T> nodes(Class<T> type){return walkNodes(root,type);}
+    private static <T extends Node> List<T> walkNodes(Node root,Class<T> type){List<T> result=new ArrayList<>();walk(root,type,result,Collections.newSetFromMap(new IdentityHashMap<>()));return result;}
+    private static <T extends Node> void walk(Node node,Class<T> type,List<T> result,Set<Node> visited){if(node==null||!visited.add(node))return;if(type.isInstance(node))result.add(type.cast(node));if(node instanceof ScrollPane s)walk(s.getContent(),type,result,visited);if(node instanceof TitledPane t)walk(t.getContent(),type,result,visited);if(node instanceof Parent p)for(Node child:p.getChildrenUnmodifiable())walk(child,type,result,visited);}
+    private static <T> T fx(Callable<T> action) throws Exception {FutureTask<T> task=new FutureTask<>(action);Platform.runLater(task);return task.get(15,TimeUnit.SECONDS);}
+    private static void await(BooleanSupplier condition,String action) throws Exception {CompletableFuture<Void> done=new CompletableFuture<>();fx(()->{long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);new AnimationTimer(){public void handle(long now){try{if(fixture.failure.get()!=null)throw new AssertionError("Fixture failed",fixture.failure.get());if(condition.getAsBoolean()){stop();done.complete(null);}else if(System.nanoTime()>deadline){stop();done.completeExceptionally(new AssertionError("Timeout "+action+"\n"+labels()));}}catch(Throwable error){stop();done.completeExceptionally(error);}}}.start();return null;});done.get(12,TimeUnit.SECONDS);}
+    private static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
+    private static String id(int value){return new UUID(0,value).toString();}
+    @SuppressWarnings("unchecked") private static Map<String,Object> map(Object value){return (Map<String,Object>)value;}
+    @SuppressWarnings("unchecked") private static List<Object> list(Map<String,Object> body,String name){return (List<Object>)body.get(name);}
+    private static Map<String,Object> obj(Object... pairs){Map<String,Object> result=new LinkedHashMap<>();for(int i=0;i<pairs.length;i+=2)result.put((String)pairs[i],pairs[i+1]);return result;}
+
+    private static final class Fixture {
+        final AtomicInteger subjectPosts=new AtomicInteger(),topicPosts=new AtomicInteger(),questionPosts=new AtomicInteger(),quizPosts=new AtomicInteger(),approvals=new AtomicInteger(),generationPosts=new AtomicInteger(),assignmentPosts=new AtomicInteger(),publishPosts=new AtomicInteger();
+        final AtomicReference<Throwable> failure=new AtomicReference<>();
+        final List<Map<String,Object>> subjects=new ArrayList<>(),topics=new ArrayList<>(),questions=new ArrayList<>(),quizzes=new ArrayList<>();
+        final List<String> approvalIds=new CopyOnWriteArrayList<>();
+        volatile Map<String,Object> generationRequest,assignmentRequest,assignment;
+        volatile boolean rejectAssignmentOnce;
+        int sequence=100;
+        synchronized void seedDraft(){questions.add(question(id(80),id(81),3,"Recovered existing draft",TOPIC1,"MANUAL","DRAFT",standardOptions("Recovered")));}
+        synchronized void seedThirdChapter(){topics.add(topic(TOPIC3,CHAPTER3));}
+        synchronized Map<String,Object> questionForStem(String stem){return questions.stream().filter(q->q.get("stem").equals(stem)).findFirst().orElseThrow();}
+        synchronized String versionForStem(String stem){return (String)questionForStem(stem).get("versionId");}
+        synchronized String topicForStem(String stem){return (String)questionForStem(stem).get("topicId");}
+        synchronized List<String> versionsForQuiz(String title){return list(quizzes.stream().filter(q->q.get("title").equals(title)).findFirst().orElseThrow(),"questionVersionIds").stream().map(String.class::cast).toList();}
+        synchronized void respond(HttpExchange exchange) throws java.io.IOException {
+            String path=exchange.getRequestURI().getPath(),method=exchange.getRequestMethod();int status=200;Object output=List.of();
+            String input=new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
+            Map<String,Object> body=input.isBlank()?Map.of():map(Json.parse(input));
+            try {
+                if(path.equals("/api/auth/login"))output=obj("token","authoring-fixture-token","expiresAt","2099-01-01T00:00:00Z","user",obj("id",OWNER,"email","teacher@fixture.invalid","role","TEACHER"));
+                else {
+                    check("Bearer authoring-fixture-token".equals(exchange.getRequestHeaders().getFirst("Authorization")),"Authenticated teacher transport: "+path);
+                    if(path.equals("/api/catalog/subjects")){
+                        if(method.equals("POST")){check(body.get("name").equals(SUBJECT_NAME)&&body.get("code").equals("NATIVE_CATALOG_SUBJECT"),"Stable subject catalog payload");subjectPosts.incrementAndGet();Map<String,Object> value=obj("id",SUBJECT,"code",body.get("code"),"name",body.get("name"));subjects.add(value);output=value;}else output=subjects;
+                    }else if(path.equals("/api/catalog/subjects/"+SUBJECT+"/topics")){
+                        if(method.equals("POST")){int n=topicPosts.incrementAndGet();String name=n==1?CHAPTER1:CHAPTER2;check(body.get("name").equals(name),"Chapter catalog payload and order");Map<String,Object> value=topic(n==1?TOPIC1:TOPIC2,name);topics.add(value);output=value;}else output=topics;
+                    }else if(path.equals("/api/v2/teacher/banks"))output=List.of(obj("id",BANK,"name","Native authoring bank"));
+                    else if(path.equals("/api/v2/teacher/questions")&&method.equals("POST")){
+                        check(BANK.equals(body.get("bankId"))&&SUBJECT.equals(body.get("subjectId")),"Question uses selected owner bank and shared subject");
+                        check(topics.stream().anyMatch(t->t.get("id").equals(body.get("topicId"))),"Question references actual chapter");
+                        List<Object> options=list(body,"options");check(options.size()==4&&options.stream().filter(o->Boolean.TRUE.equals(map(o).get("correct"))).count()==1,"Question has four choices and exactly one answer");
+                        String origin=(String)body.getOrDefault("origin","MANUAL");if(((String)body.get("stem")).startsWith("Reviewed AI")){check(origin.equals("AI")&&body.containsKey("sourceDocumentId")&&body.get("sourceDocumentId")==null,"Prompt-only AI provenance transmitted without fake source ID");}
+                        Map<String,Object> q=question(id(sequence++),id(sequence++),1,(String)body.get("stem"),(String)body.get("topicId"),origin,"DRAFT",options);q.put("difficulty",body.get("difficulty"));questions.add(q);questionPosts.incrementAndGet();output=q;
+                    }else if(path.equals("/api/v2/teacher/questions"))output=questions;
+                    else if(path.endsWith("/approve")){
+                        String[] parts=path.split("/");String questionId=parts[5],versionId=parts[7];Map<String,Object> q=questions.stream().filter(v->v.get("questionId").equals(questionId)&&v.get("versionId").equals(versionId)).findFirst().orElseThrow();q.put("approvalStatus","APPROVED");approvals.incrementAndGet();approvalIds.add(versionId);output=q;
+                    }else if(path.endsWith("/versions")){String questionId=path.split("/")[5];output=questions.stream().filter(q->q.get("questionId").equals(questionId)).toList();}
+                    else if(path.equals("/api/v2/teacher/quizzes")){
+                        if(method.equals("POST")){List<Object> ids=list(body,"questionVersionIds");check(!ids.isEmpty()&&new HashSet<>(ids).size()==ids.size(),"Quiz contains distinct version IDs");for(Object version:ids)check(questions.stream().anyMatch(q->q.get("versionId").equals(version)&&q.get("approvalStatus").equals("APPROVED")),"Quiz uses approved exact versions only");output=obj("id",id(sequence++),"title",body.get("title"),"status","READY","questionVersionIds",ids);quizzes.add(map(output));quizPosts.incrementAndGet();}else output=quizzes;
+                    }else if(path.equals("/api/v2/teacher/generation/availability"))output=obj("available",true,"reason","NATIVE_HTTP_FIXTURE_ONLY_NO_REAL_GEMINI");
+                    else if(path.equals("/api/v2/teacher/generation/preview")){
+                        generationPosts.incrementAndGet();generationRequest=body;check(body.get("subjectId").equals(SUBJECT)&&list(body,"chapters").size()==3,"AI fixture actual catalog allocation");List<Object> items=new ArrayList<>();for(int i=1;i<=5;i++)items.add(obj("sourceIndex",i,"stem","AI source question "+i,"options",standardOptions("AI "+i),"subjectId",SUBJECT,"topicId",i<=2?TOPIC1:i<=4?TOPIC2:TOPIC3,"difficulty","MEDIUM","warnings",List.of("HTTP fixture only; no provider call.")));output=obj("sourceDocumentId",null,"questions",items,"warnings",List.of("NATIVE HTTP FIXTURE ONLY — NOT REAL GEMINI"));
+                    }else if(path.equals("/api/classes"))output=List.of(obj("id",CLASS,"teacherId",OWNER,"name","Native assignment class","status","ACTIVE","joinEnabled",true,"joinCode",null));
+                    else if(path.equals("/api/classes/"+CLASS+"/members"))output=List.of(obj("membershipId",id(50),"studentId",id(51),"email","first@fixture.invalid","joinedAt","2026-11-01T00:00:00Z"),obj("membershipId",id(52),"studentId",id(53),"email","second@fixture.invalid","joinedAt","2026-11-01T00:00:00Z"));
+                    else if(path.equals("/api/v2/teacher/assignments")){
+                        if(method.equals("POST")){assignmentPosts.incrementAndGet();assignmentRequest=body;check(quizzes.stream().anyMatch(q->q.get("id").equals(body.get("quizId"))&&q.get("title").equals("Picked assignment")),"Assignment uses prepared picked-question quiz ID");if(rejectAssignmentOnce){rejectAssignmentOnce=false;status=422;output=obj("message","Fixture rejects configuration once");}else{assignment=obj("id",id(90),"classId",CLASS,"quizId",body.get("quizId"),"title",body.get("title"),"opensAt",body.get("opensAt"),"closesAt",body.get("closesAt"),"durationMinutes",body.get("durationMinutes"),"maxAttempts",body.get("maxAttempts"),"status","DRAFT","scoreReleaseAt",body.get("scoreReleaseAt"),"answerReleaseAt",body.get("answerReleaseAt"),"answerReleaseMode",body.get("answerReleaseMode"));output=assignment;}}
+                        else output=assignment==null?List.of():List.of(assignment);
+                    }else if(path.equals("/api/v2/teacher/assignments/"+id(90)+"/publish")){
+                        int n=publishPosts.incrementAndGet();check(assignment!=null,"Publish acknowledged existing draft");if(n==1){status=503;output=obj("message","Uncertain publish fixture");}else{assignment.put("status","PUBLISHED");output=assignment;}
+                    }else throw new AssertionError("Unexpected fixture request "+method+" "+path);
+                }
+            }catch(Throwable error){failure.compareAndSet(null,error);status=500;output=obj("message","Fixture contract failure");}
+            byte[] bytes=Json.encode(output).getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(status,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
+        }
+        private static Map<String,Object> topic(String id,String name){return obj("id",id,"subjectId",SUBJECT,"code",name.toUpperCase(Locale.ROOT).replace(' ','_'),"name",name);}
+        private static List<Object> standardOptions(String prefix){List<Object> result=new ArrayList<>();for(int i=0;i<4;i++)result.add(obj("text",prefix+" option "+(i+1),"correct",i==0));return result;}
+        private static Map<String,Object> question(String question,String version,int number,String stem,String topic,String origin,String approval,List<?> options){List<Object> rows=new ArrayList<>();for(int i=0;i<options.size();i++){Map<String,Object> value=map(options.get(i));rows.add(obj("id",id(1000+i),"position",i+1,"text",value.get("text"),"correct",value.get("correct")));}return obj("questionId",question,"versionId",version,"bankId",BANK,"versionNo",number,"stem",stem,"subjectId",SUBJECT,"topicId",topic,"difficulty","MEDIUM","approvalStatus",approval,"origin",origin,"options",rows);}
+    }
+
+    /** Fixture-local JSON codec keeps test setup independent of the production transport parser. */
+    private static final class Json {
+        private final String text;private int offset;private Json(String text){this.text=text;}
+        static Object parse(String text){Json parser=new Json(text);Object result=parser.value();parser.space();check(parser.offset==text.length(),"Trailing fixture JSON input");return result;}
+        private void space(){while(offset<text.length()&&Character.isWhitespace(text.charAt(offset)))offset++;}
+        private Object value(){space();char c=text.charAt(offset);if(c=='"')return string();if(c=='{'){offset++;Map<String,Object> value=new LinkedHashMap<>();space();if(text.charAt(offset)=='}'){offset++;return value;}do{space();String key=string();space();check(text.charAt(offset++)==':',"JSON colon");value.put(key,value());space();c=text.charAt(offset++);}while(c==',');check(c=='}',"JSON object end");return value;}if(c=='['){offset++;List<Object> value=new ArrayList<>();space();if(text.charAt(offset)==']'){offset++;return value;}do{value.add(value());space();c=text.charAt(offset++);}while(c==',');check(c==']',"JSON array end");return value;}if(text.startsWith("true",offset)){offset+=4;return true;}if(text.startsWith("false",offset)){offset+=5;return false;}if(text.startsWith("null",offset)){offset+=4;return null;}int start=offset;while(offset<text.length()&&"-0123456789".indexOf(text.charAt(offset))>=0)offset++;check(offset>start,"JSON number");return Long.parseLong(text.substring(start,offset));}
+        private String string(){check(text.charAt(offset++)=='"',"JSON string");StringBuilder value=new StringBuilder();while(true){char c=text.charAt(offset++);if(c=='"')return value.toString();if(c=='\\'){c=text.charAt(offset++);if(c=='u'){value.append((char)Integer.parseInt(text.substring(offset,offset+4),16));offset+=4;continue;}c=switch(c){case 'n'->'\n';case 'r'->'\r';case 't'->'\t';case 'b'->'\b';case 'f'->'\f';default->c;};}value.append(c);}}
+        static String encode(Object value){if(value==null)return "null";if(value instanceof Map<?,?> map){List<String> fields=new ArrayList<>();map.forEach((k,v)->fields.add(encode(k.toString())+":"+encode(v)));return "{"+String.join(",",fields)+"}";}if(value instanceof Iterable<?> values){List<String> list=new ArrayList<>();values.forEach(v->list.add(encode(v)));return "["+String.join(",",list)+"]";}if(value instanceof Number||value instanceof Boolean)return value.toString();return "\""+value.toString().replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r").replace("\t","\\t")+"\"";}
+    }
+}

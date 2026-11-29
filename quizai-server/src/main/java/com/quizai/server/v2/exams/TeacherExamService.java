@@ -80,8 +80,10 @@ public class TeacherExamService {
         db.lock();
         db.exists("SELECT id FROM question_banks WHERE id=? AND owner_teacher_id=? AND archived_at IS NULL",request.bankId(),p.userId());
         validateCatalog(request);
+        if(request.sourceDocumentId()!=null)db.exists("SELECT id FROM documents WHERE id=? AND owner_id=? AND deleted_at IS NULL AND extraction_status='READY'",request.sourceDocumentId(),p.userId());
         UUID questionId = UUID.randomUUID();
-        db.jdbc().update("INSERT INTO questions(id,owner_id,bank_id,origin) VALUES (?,?,?,'MANUAL')",questionId,p.userId(),request.bankId());
+        db.jdbc().update("INSERT INTO questions(id,owner_id,bank_id,source_document_id,origin) VALUES (?,?,?,?,?)",
+                questionId,p.userId(),request.bankId(),request.sourceDocumentId(),request.origin()==null?"MANUAL":request.origin());
         return insertVersion(p,questionId,1,request);
     }
 
@@ -92,6 +94,9 @@ public class TeacherExamService {
         var q = db.one("SELECT * FROM questions WHERE id=? AND owner_id=? FOR UPDATE",questionId,p.userId());
         if (request.bankId() != null && !request.bankId().equals(id(q,"bank_id")))
             throw new ApiException(400,"Question bank cannot change");
+        if ((request.sourceDocumentId()!=null&&!request.sourceDocumentId().equals(id(q,"source_document_id")))
+                || (request.origin()!=null&&!request.origin().equals(str(q,"origin"))))
+            throw new ApiException(400,"Question provenance cannot change between versions");
         validateCatalog(request);
         int next = db.jdbc().queryForObject("SELECT coalesce(max(version_no),0)+1 FROM question_versions WHERE question_id=?",Integer.class,questionId);
         return insertVersion(p,questionId,next,request);
@@ -271,6 +276,7 @@ public class TeacherExamService {
     private void validateQuizVersions(SessionPrincipal p, List<UUID> ids) {
         for(UUID id:ids) db.exists("""
                 SELECT v.id FROM question_versions v JOIN questions q ON q.id=v.question_id WHERE v.id=? AND q.owner_id=?
+                AND v.approval_status='APPROVED'
                 AND (SELECT count(*) FROM question_options o WHERE o.question_version_id=v.id)>=2
                 AND (SELECT count(*) FROM question_options o WHERE o.question_version_id=v.id AND o.is_correct)=1
                 """,id,p.userId());
@@ -285,6 +291,7 @@ public class TeacherExamService {
         text(r.stem(),20000);
         if(r.topicId()!=null && r.subjectId()==null) throw new ApiException(400,"Topic requires a subject");
         if(r.difficulty()!=null && !List.of("EASY","MEDIUM","HARD").contains(r.difficulty())) throw new ApiException(400,"Invalid difficulty");
+        if(r.origin()!=null && !List.of("MANUAL","AI").contains(r.origin()))throw new ApiException(400,"Invalid question origin");
         if(r.options()==null || r.options().size()<2 || r.options().size()>10 || r.options().stream().anyMatch(java.util.Objects::isNull)
                 || r.options().stream().filter(OptionInput::correct).count()!=1) throw new ApiException(400,"MCQ requires 2 to 10 options and exactly one correct option");
         r.options().forEach(o->text(o.text(),10000));

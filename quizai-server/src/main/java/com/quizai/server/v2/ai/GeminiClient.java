@@ -40,6 +40,16 @@ public class GeminiClient {
     }
 
     String generate(String prompt, boolean mcq) {
+        return generate(prompt, mcq, timeout);
+    }
+
+    boolean configured() {
+        return key != null && !key.isBlank() && model != null && model.matches("[A-Za-z0-9._-]{1,100}");
+    }
+
+    String generate(String prompt, boolean mcq, Duration budget) {
+        Duration requestBudget = budget.compareTo(timeout) < 0 ? budget : timeout;
+        if (requestBudget.isZero() || requestBudget.isNegative()) throw new ApiException(504, "AI preview deadline exceeded");
         if (key == null || key.isBlank()) throw new ApiException(503, "Gemini is not configured on the server");
         if (model == null || !model.matches("[A-Za-z0-9._-]{1,100}")) throw new ApiException(503, "Gemini model configuration is invalid");
         if (prompt == null || prompt.length() > 125_000) throw new ApiException(413, "AI context exceeds limit");
@@ -54,13 +64,13 @@ public class GeminiClient {
                     "generationConfig", generationConfig));
             // Prefix the relative path: otherwise ':' makes the model name a URI scheme.
             var request = HttpRequest.newBuilder(endpoint.resolve("./" + model + ":generateContent"))
-                    .timeout(timeout).header("Content-Type", "application/json")
+                    .timeout(requestBudget).header("Content-Type", "application/json")
                     .header("x-goog-api-key", key).POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
             // ofInputStream would end the request timeout at headers. Keep the bounded body in
             // the asynchronous operation and cap its total elapsed time, including a stalled body.
             var future = http.sendAsync(request, ignored -> new LimitedBodySubscriber(512 * 1024));
             HttpResponse<byte[]> response;
-            try { response = future.get(timeout.toMillis(), TimeUnit.MILLISECONDS); }
+            try { response = future.get(Math.max(1, requestBudget.toMillis()), TimeUnit.MILLISECONDS); }
             catch (Exception e) { future.cancel(true); throw e; }
             if (response.statusCode() == 429) throw new ApiException(429, "Gemini quota reached; retry later");
             if (response.statusCode() < 200 || response.statusCode() >= 300) throw new ApiException(502, "Gemini request failed; retry explicitly");
