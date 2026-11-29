@@ -5,6 +5,7 @@ public enum Screen {
     OVERVIEW("Tổng quan", "home", "Không gian giảng dạy của bạn"),
     CLASSES("Quản lý lớp học", "users", "Tạo lớp, quản lý mã tham gia và xem thành viên của mình."),
     BANK("Ngân hàng câu hỏi", "layers", "Ngân hàng riêng, phiên bản câu hỏi và bộ đề tái sử dụng."),
+    QUIZZES("Bộ đề", "layers", "Tạo bộ đề qua hai bước, kiểm tra và lưu trước khi giao."),
     REVIEW("Duyệt câu hỏi AI", "spark", "Nhập tài liệu, tạo câu AI và duyệt từng câu trước khi giao thi."),
     ASSIGN("Tạo và giao bài kiểm tra", "clipboard", "Cấu hình thời gian, số lượt, người nhận và lịch công bố độc lập."),
     RESULTS("Kết quả kiểm tra", "check", "Lịch sử và điểm cao nhất của các bài do bạn giao."),

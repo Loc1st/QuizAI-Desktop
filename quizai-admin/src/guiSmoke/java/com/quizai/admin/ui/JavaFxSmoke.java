@@ -17,7 +17,7 @@ public final class JavaFxSmoke {
     public static void main(String[] args) throws Exception {
         CountDownLatch finished=new CountDownLatch(1);
         AtomicReference<Throwable> failure=new AtomicReference<>();
-        String[] resources=new String[]{"/fxml/shell.fxml","/fxml/auth.fxml","/fxml/workspace.fxml"};
+        String[] resources=new String[]{"/fxml/shell.fxml","/fxml/auth.fxml","/fxml/workspace.fxml","/fxml/quiz-builder.fxml","/fxml/question-bank.fxml"};
         Platform.startup(()->{Platform.setImplicitExit(false);show(0,resources,finished,failure);});
         if(!finished.await(30,TimeUnit.SECONDS)){System.err.println("JavaFX startup timed out");System.exit(2);}
         if(failure.get()!=null){failure.get().printStackTrace();System.exit(1);}

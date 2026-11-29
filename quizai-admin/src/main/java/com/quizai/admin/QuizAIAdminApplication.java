@@ -8,7 +8,11 @@ public class QuizAIAdminApplication extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         stage.setTitle("QuizAI Desktop - Teacher Admin");
-        stage.setScene(ViewLoader.loadScene("/fxml/shell.fxml"));
+        var shell=ViewLoader.load("/fxml/shell.fxml");
+        var scene=new javafx.scene.Scene(shell.root(),1280,800);
+        scene.getStylesheets().add(getClass().getResource("/css/theme.css").toExternalForm());
+        stage.setScene(scene);
+        stage.setOnCloseRequest(event->{if(!((com.quizai.admin.ui.controllers.ShellController)shell.controller()).confirmLeave())event.consume();});
         stage.setMinWidth(1024);
         stage.setMinHeight(700);
         stage.show();

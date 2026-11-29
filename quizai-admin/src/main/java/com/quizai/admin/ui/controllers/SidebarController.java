@@ -20,7 +20,7 @@ public final class SidebarController {
 
     @FXML
     private void initialize() {
-        for (Screen screen : Screen.values()) {
+        for (Screen screen : new Screen[]{Screen.OVERVIEW, Screen.CLASSES, Screen.BANK, Screen.QUIZZES, Screen.ASSIGN, Screen.RESULTS, Screen.SUMMARY}) {
             ToggleButton button = new ToggleButton(screen.title());
             button.setId("nav-" + screen.name().toLowerCase(java.util.Locale.ROOT));
             button.setGraphic(icon(screen.icon()));

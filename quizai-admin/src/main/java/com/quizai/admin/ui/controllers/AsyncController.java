@@ -23,6 +23,10 @@ abstract class AsyncController implements AutoCloseable {
 
     protected void configureApi(QuizApiClient api, Runnable onExpired) { this.api=api; this.onExpired=onExpired; }
     protected <T> void run(Supplier<CompletableFuture<T>> action, Consumer<T> success) {
+        run(action, success, cause -> feedback.setText(AuthController.friendly(cause)));
+    }
+    protected boolean isBusy() { return busy; }
+    protected <T> void run(Supplier<CompletableFuture<T>> action, Consumer<T> success, Consumer<Throwable> failureHandler) {
         if (!active || busy) return;
         busy=true; workspace.setDisable(true); progress.setVisible(true); progress.setManaged(true); feedback.setText("Đang xử lý…");
         CompletableFuture<T> operation;
@@ -34,7 +38,7 @@ abstract class AsyncController implements AutoCloseable {
             else {
                 Throwable cause=error; while(cause.getCause()!=null && !(cause instanceof ApiException)) cause=cause.getCause();
                 if(cause instanceof ApiException failure && failure.status()==401) onExpired.run();
-                else feedback.setText(AuthController.friendly(cause));
+                else failureHandler.accept(cause);
             }
         }));
     }

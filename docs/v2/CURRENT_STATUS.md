@@ -1,6 +1,6 @@
 # QuizAI Desktop V2 — current checkpoint
 
-Updated: 2026-11-19. Development checkpoint, not a completed product.
+Updated: 2026-11-22. Development checkpoint, not a completed product.
 
 ## Verified backend and schema
 
@@ -11,6 +11,11 @@ Updated: 2026-11-19. Development checkpoint, not a completed product.
 - Latest offline verification: 208 tests passed, none failed or skipped. Native JavaFX checks also cover controller interactions with explicitly local HTTP fixtures; these are not complete GUI-to-PostgreSQL acceptance.
 
 ## Work in progress
+
+- Admin now has a dedicated **Bộ đề** destination and the approved two-step builder: **Tạo bộ đề → Kiểm tra & lưu**. Manual questions are server drafts, explicitly reviewed/approved before quiz creation; historical approved version IDs and ordering are retained. Assignment remains a separate action after save, with quiz preselection and no automatic publication.
+- Verification for this UI change uses native JavaFX plus isolated localhost HTTP fixtures. It covers creation, review/version editing, failed-save reconciliation, selection/editor retention, shell navigation/logout/session-expiry guards and assignment preselection. This is **not** real GUI-to-PostgreSQL DEV acceptance. See [implementation evidence](teacher-quiz-2step/05_IMPLEMENTATION_RESULTS.md).
+- The builder's AI source remains **Sắp có**, disabled. Real Gemini runtime remains pending.
+- TASK-007 replaces the old combined bank page with dedicated question management: search, one bank selector, explicit add/detail/version approval, opt-in advanced filters, and separate bank/catalog pages. Quiz editing is now available from **Bộ đề**, retaining exact historical version IDs through the existing PUT contract. Native shell screenshots of both destinations at 1024×720 and 1280×800 and HTTP fixture results are recorded in [TASK-007 results](TASK-007_ADMIN_UI_RESULTS.md). PostgreSQL DEV GUI acceptance remains NOT_RUN; no DEV credentials were supplied in this session.
 
 - Client and Admin JavaFX applications start and render, but the UI remains rudimentary.
 - Menus/navigation are confusing and difficult to use; some destinations reuse the same view. Improve usability without replacing the JavaFX architecture.

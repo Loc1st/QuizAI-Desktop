@@ -1,6 +1,7 @@
 package com.quizai.admin.ui;
 
 import com.quizai.admin.ui.controllers.TeacherWorkspaceController;
+import com.quizai.admin.ui.controllers.QuestionBankController;
 import com.quizai.admin.ui.navigation.Screen;
 import com.quizai.common.api.ApiModels.Bank;
 import com.quizai.common.api.ApiModels.ClassView;
@@ -43,6 +44,11 @@ public final class TeacherBehavior {
     private static final String NOW="2026-11-18T00:00:00Z";
     private static final AtomicBoolean classCreated=new AtomicBoolean(),bankCreated=new AtomicBoolean();
     private static final AtomicInteger historyReads=new AtomicInteger(),summaryReads=new AtomicInteger();
+    private static final AtomicInteger manualPosts=new AtomicInteger(),versionPosts=new AtomicInteger(),approvalPosts=new AtomicInteger(),catalogReads=new AtomicInteger();
+    private static final AtomicReference<String> manual=new AtomicReference<>();
+    private static volatile boolean rejectManual,rejectQuestionRead;
+    private static final AtomicReference<String> subjectData=new AtomicReference<>(),topicData=new AtomicReference<>();
+    private static final AtomicInteger subjectPosts=new AtomicInteger(),topicPosts=new AtomicInteger(),bankPosts=new AtomicInteger();
     private static final AtomicReference<String> questionQuery=new AtomicReference<>(),quizBody=new AtomicReference<>();
     private static final AtomicReference<Throwable> fixtureFailure=new AtomicReference<>();
     private static final AtomicInteger memberReads=new AtomicInteger(),resultReads=new AtomicInteger();
@@ -50,11 +56,11 @@ public final class TeacherBehavior {
     private static final AtomicReference<String> assignmentBody=new AtomicReference<>();
     private static Stage stage;
     private static Parent view;
-    private static TeacherWorkspaceController controller;
+    private static AutoCloseable controller;
     private static long deadline;
 
     public static void main(String[] args) throws Exception {
-        deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(30);
+        deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(90);
         HttpServer fixture=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         fixture.createContext("/",TeacherBehavior::respond);fixture.start();
         Platform.startup(()->Platform.setImplicitExit(false));
@@ -62,9 +68,12 @@ public final class TeacherBehavior {
             QuizApiClient api=new QuizApiClient(URI.create("http://127.0.0.1:"+fixture.getAddress().getPort()),"TEACHER");
             api.login("teacher@fixture.invalid","fixture-only").get(5,TimeUnit.SECONDS);
             classCreateRendersServerCode(api);
+            bankDefaultIsSimple(api);
             bankCreateRefreshSelectsServerBank(api);
             questionOptionBoundsAreEnforced();
             approvedHistoricalSelectionSurvivesBankChange();
+            bankWriteFlowUsesServerState();
+            QuizBuilderBehavior.run();
             summaryRendersOnlyServerAggregates(api);
             assignmentCreatePublishAndResultsUseServerState(api);
             check(fixtureFailure.get()==null,"Fixture request failure: "+fixtureFailure.get());
@@ -84,15 +93,32 @@ public final class TeacherBehavior {
     }
 
     private static void bankCreateRefreshSelectsServerBank(QuizApiClient api) throws Exception {
-        open(api,Screen.BANK);await(()->!progress()&&hasButton("Tạo ngân hàng"),"bank load");
-        fx(()->{field("Tên ngân hàng mới").setText("Fixture second bank");button("Tạo ngân hàng").fire();return null;});
+        open(api,Screen.BANK);await(()->!progress()&&hasButton("+ Thêm câu hỏi"),"bank load");
+        fx(()->{nodes(MenuButton.class).getFirst().getItems().stream().filter(i->i.getText().equals("Tạo ngân hàng")).findFirst().orElseThrow().fire();return null;});
+        fx(()->{field("Tên ngân hàng mới").setText("Fixture second bank");button("Tạo ngân hàng").fire();button("Tạo ngân hàng").fire();return null;});
         await(()->bankCreated.get()&&!progress()&&("bankId="+BANK_B).equals(questionQuery.get()),"new bank refresh");
         check(fx(()->((Bank)combo("teacher-bank-filter").getValue()).id().toString().equals(BANK_B)),"New bank must stay selected after refreshed list");
         check(fx(()->labelText().contains("Đã tạo ngân hàng: Fixture second bank")),"Create success must survive refresh");
+        check(bankPosts.get()==1,"Double-click bank creation must send one POST");
         System.out.println("PASS teacher create bank refresh keeps server-created bank selected and success visible");
     }
 
+    private static void bankDefaultIsSimple(QuizApiClient api) throws Exception {
+        open(api,Screen.BANK);await(()->!progress(),"bank list");
+        fx(()->{
+            check(labelText().contains("Ngân hàng câu hỏi"),"Bank title");
+            check(hasButton("+ Thêm câu hỏi"),"TASK007 explicit add action");
+            check(nodes(TextArea.class).isEmpty(),"TASK007 editor hidden on default bank");
+            check(nodes(RadioButton.class).isEmpty(),"TASK007 no always-open MCQ");
+            check(!hasButton("Tạo câu hỏi AI")&&!hasButton("Thay danh sách câu bằng các phiên bản đang chọn"),"TASK007 no AI/quiz forms");
+            check(nodes(TextField.class).stream().anyMatch(f->"Tìm câu hỏi".equals(f.getPromptText())),"TASK007 search visible");
+            check(catalogReads.get()==0,"Default bank does not load catalog or documents");
+            return null;
+        });
+    }
+
     private static void questionOptionBoundsAreEnforced() throws Exception {
+        click("+ Thêm câu hỏi");await(()->!progress()&&hasButton("Thêm lựa chọn"),"explicit editor");
         fx(()->{
             check(nodes(RadioButton.class).size()==4,"Manual MCQ starts with four options");
             for(int i=0;i<6;i++)button("Thêm lựa chọn").fire();
@@ -105,21 +131,56 @@ public final class TeacherBehavior {
             return null;
         });
         System.out.println("PASS teacher MCQ add/remove enforces 2–10 options in native controls");
+        fx(()->{Platform.runLater(()->answerDialog(ButtonType.CANCEL));check(!((QuestionBankController)controller).confirmLeave(),"Changing option count is unsaved form state");return null;});
+        // This test changes option controls but does not enter content; explicitly discard.
+        fx(()->{Platform.runLater(()->answerDialog(ButtonType.OK));button("Về ngân hàng câu hỏi").fire();return null;});
     }
 
     private static void approvedHistoricalSelectionSurvivesBankChange() throws Exception {
-        selectBank(BANK_A);await(()->!progress()&&hasButton("Lịch sử phiên bản"),"first bank questions");
-        click("Lịch sử phiên bản");await(()->historyReads.get()==1&&!progress()&&hasSelection(OLD),"version history");
-        fx(()->{
-            CheckBox old=selection(OLD);check(!old.isDisabled(),"Older approved version must be selectable");old.fire();
-            check(selection(LATEST).isDisabled(),"Newest draft must remain disabled with approval reason");return null;
-        });
+        selectBank(BANK_A);await(()->!progress()&&hasButton("Latest draft fixture"),"first bank questions");
+        click("Latest draft fixture");
+        click("Lịch sử phiên bản");await(()->historyReads.get()==1&&!progress()&&labelText().contains("Approved historical fixture"),"version history");
+        fx(()->{check(labelText().contains("APPROVED")&&labelText().contains("DRAFT"),"History preserves exact approval states");check(nodes(CheckBox.class).isEmpty(),"Bank detail must not contain quiz selection");return null;});
+        click("Về ngân hàng câu hỏi");
         selectBank(BANK_B);await(()->!progress()&&("bankId="+BANK_B).equals(questionQuery.get())&&!hasButton("Lịch sử phiên bản"),"second bank");
-        check(fx(()->labelText().contains("Đã chọn 1 phiên bản")&&labelText().contains("Approved historical fixture")),"Changing banks must retain explicit older-version selection");
-        fx(()->{field("Tên bộ đề").setText("Historical version quiz");button("Tạo bộ đề").fire();return null;});
-        await(()->quizBody.get()!=null&&!progress()&&labelText().contains("Đã tạo bộ đề"),"quiz creation using older version");
-        check(quizBody.get().contains(OLD)&&!quizBody.get().contains(LATEST),"Quiz POST must contain selected historical version, without the latest draft");
-        System.out.println("PASS teacher history exposes older APPROVED version; cross-bank selection reaches quiz POST unchanged");
+        selectBank(BANK_A);await(()->!progress()&&hasButton("Latest draft fixture"),"return to first bank without losing question");
+        fx(()->{field("Tìm câu hỏi").setText("absent");check(!hasButton("Latest draft fixture"),"Search filters cards");field("Tìm câu hỏi").clear();check(hasButton("Latest draft fixture"),"Clearing search restores questions");return null;});
+        rejectQuestionRead=true;selectBank(BANK_B);await(()->!progress(),"failed bank filter read");
+        fx(()->{check(!hasButton("Latest draft fixture"),"Failed bank load must not show old bank under a new selector");return null;});
+        rejectQuestionRead=false;click("Thử tải lại câu hỏi");await(()->!progress(),"retry bank filter read");
+        selectBank(BANK_A);await(()->!progress()&&hasButton("Latest draft fixture"),"restore A after retry");
+        check(fx(()->!hasButton("Tạo bộ đề")),"Bank management must use the dedicated builder for creation");
+        System.out.println("PASS bank detail/history keeps APPROVED/DRAFT states; search and bank filters restore server questions, without quiz controls");
+    }
+
+    private static void bankWriteFlowUsesServerState() throws Exception {
+        fx(()->{nodes(TitledPane.class).stream().filter(t->t.getText().equals("Bộ lọc nâng cao")).findFirst().orElseThrow().setExpanded(true);return null;});
+        await(()->!progress()&&catalogReads.get()>0,"advanced filters lazy catalog");
+        fx(()->{ComboBox<?> difficulty=nodes(ComboBox.class).stream().filter(c->"Độ khó".equals(c.getPromptText())).findFirst().orElseThrow();difficulty.getSelectionModel().select(0);check(!hasButton("Latest draft fixture"),"Advanced difficulty filter");button("Xóa bộ lọc nâng cao").fire();check(hasButton("Latest draft fixture"),"Reset restores server cards");return null;});
+        click("+ Thêm câu hỏi");await(()->!progress()&&hasButton("Lưu bản nháp"),"manual editor");
+        fx(()->{check(button("Tạo bằng AI — Sắp có").isDisabled(),"Bank AI disabled");ComboBox<?> target=nodes(ComboBox.class).stream().filter(c->"Ngân hàng".equals(c.getPromptText())).findFirst().orElseThrow();target.getSelectionModel().select(1);nodes(TextArea.class).getFirst().setText("Bank manual fixture");for(TextField f:nodes(TextField.class))if("Nội dung lựa chọn".equals(f.getPromptText()))f.setText("Option fixture");nodes(RadioButton.class).getFirst().fire();return null;});
+        rejectManual=true;click("Lưu bản nháp");await(()->manualPosts.get()==1&&!progress(),"rejected manual save");
+        fx(()->{check(nodes(TextArea.class).getFirst().getText().equals("Bank manual fixture"),"HTTP error preserves draft input");Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Về ngân hàng câu hỏi").fire();check(hasButton("Lưu bản nháp"),"Cancel departure preserves editor");return null;});
+        rejectManual=false;
+        fx(()->{button("Lưu bản nháp").fire();button("Lưu bản nháp").fire();return null;});
+        await(()->manual.get()!=null&&!progress()&&labelText().contains("Chi tiết câu hỏi"),"manual server DRAFT");
+        check(manualPosts.get()==2,"Double click creates exactly one successful question");
+        click("Duyệt phiên bản 1");await(()->approvalPosts.get()==1&&!progress()&&labelText().contains("APPROVED"),"manual approve response");
+        click("Sửa thành phiên bản mới");await(()->!progress()&&hasButton("Lưu bản nháp"),"new version editor");
+        fx(()->{nodes(TextArea.class).getFirst().setText("Bank edited fixture");button("Lưu bản nháp").fire();return null;});
+        await(()->versionPosts.get()==1&&!progress()&&labelText().contains("DRAFT"),"new immutable version");
+        click("Duyệt phiên bản 2");await(()->approvalPosts.get()==2&&!progress()&&labelText().contains("APPROVED"),"new version approve");
+        click("Về ngân hàng câu hỏi");
+        fx(()->{check(!hasButton("Bank edited fixture"),"Saving into bank B must not leak into bank A filter");return null;});
+        selectBank(BANK_B);await(()->!progress()&&hasButton("Bank edited fixture"),"saved question belongs to bank B");
+        fx(()->{check(hasButton("Bank edited fixture"),"Saved question remains on bank list");nodes(MenuButton.class).getFirst().getItems().stream().filter(i->i.getText().equals("Môn học / chủ đề")).findFirst().orElseThrow().fire();return null;});
+        await(()->!progress()&&hasButton("Thêm môn"),"explicit catalog page");
+        fx(()->{field("Mã môn").setText("CS");field("Tên môn").setText("Fixture subject");button("Thêm môn").fire();return null;});
+        await(()->!progress()&&subjectPosts.get()==1&&labelText().contains("CS · Fixture subject"),"catalog create subject");
+        fx(()->{nodes(ComboBox.class).stream().filter(c->"Môn của chủ đề".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();field("Mã chủ đề").setText("DATA");field("Tên chủ đề").setText("Fixture topic");button("Thêm chủ đề").fire();return null;});
+        await(()->!progress()&&topicPosts.get()==1&&labelText().contains("DATA · Fixture topic"),"catalog create topic");
+        click("Về ngân hàng câu hỏi");
+        System.out.println("PASS TASK007 bank lazy advanced filters/catalog, explicit manual DRAFT/approve/new-version, error retention, unsaved guard and double-submit");
     }
 
     private static void summaryRendersOnlyServerAggregates(QuizApiClient api) throws Exception {
@@ -132,6 +193,7 @@ public final class TeacherBehavior {
     }
 
     private static void assignmentCreatePublishAndResultsUseServerState(QuizApiClient api) throws Exception {
+        api.v2().createQuiz("Historical version quiz",List.of(UUID.fromString(OLD))).get(5,TimeUnit.SECONDS);
         assignmentMode.set(true);open(api,Screen.ASSIGN);
         await(()->!progress()&&hasCombo("teacher-assignment-class"),"assignment form load");
         fx(()->{combo("teacher-assignment-class").getSelectionModel().selectFirst();return null;});
@@ -165,13 +227,14 @@ public final class TeacherBehavior {
     private static void open(QuizApiClient api,Screen screen) throws Exception {
         fx(()->{
             if(controller!=null)controller.close();if(stage!=null)stage.close();
-            FXMLLoader loader=new FXMLLoader(TeacherBehavior.class.getResource("/fxml/workspace.fxml"));view=loader.load();controller=loader.getController();
+            FXMLLoader loader=new FXMLLoader(TeacherBehavior.class.getResource(screen==Screen.BANK?"/fxml/question-bank.fxml":"/fxml/workspace.fxml"));view=loader.load();controller=loader.getController();
             stage=new Stage();stage.setScene(new Scene(view,1280,850));stage.show();view.applyCss();view.layout();
             check(stage.isShowing(),"Native teacher stage must be showing");
-            controller.configure(api,()->{throw new AssertionError("Unexpected session expiry");},screen,s->{});return null;
+            if(controller instanceof QuestionBankController bank)bank.configure(api,()->{throw new AssertionError("Unexpected session expiry");});
+            else ((TeacherWorkspaceController)controller).configure(api,()->{throw new AssertionError("Unexpected session expiry");},screen,s->{});return null;
         });
     }
-    private static void selectBank(String id) throws Exception {fx(()->{ComboBox<?> filter=combo("teacher-bank-filter");for(int i=0;i<filter.getItems().size();i++)if(((Bank)filter.getItems().get(i)).id().toString().equals(id)){filter.getSelectionModel().select(i);return null;}throw new AssertionError("Bank missing: "+id);});}
+    private static void selectBank(String id) throws Exception {fx(()->{ComboBox<?> filter=combo("teacher-bank-filter");for(int i=0;i<filter.getItems().size();i++)if(Objects.equals(((Bank)filter.getItems().get(i)).id(),UUID.fromString(id))){filter.getSelectionModel().select(i);return null;}throw new AssertionError("Bank missing: "+id);});}
     private static void click(String text) throws Exception {fx(()->{Button value=button(text);check(!value.isDisabled(),"Button disabled: "+text);value.fire();return null;});}
     private static TextField field(String prompt){return nodes(TextField.class).stream().filter(f->prompt.equals(f.getPromptText())).findFirst().orElseThrow();}
     private static boolean hasButton(String text){return nodes(Button.class).stream().anyMatch(b->b.getText().equals(text));}
@@ -194,6 +257,7 @@ public final class TeacherBehavior {
         ready.get(9,TimeUnit.SECONDS);
     }
     private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
+    private static void answerDialog(ButtonType choice){for(var w:List.copyOf(javafx.stage.Window.getWindows()))if(w.isShowing()&&w.getScene().getRoot() instanceof DialogPane p)((Button)p.lookupButton(choice)).fire();}
 
     private static void respond(HttpExchange exchange) throws IOException {
         String path=exchange.getRequestURI().getPath(),method=exchange.getRequestMethod();
@@ -206,9 +270,20 @@ public final class TeacherBehavior {
                 else if(path.equals("/api/classes")&&method.equals("GET"))output=classCreated.get()?"["+group(false)+(assignmentMode.get()?","+group(false).replace(CLASS,CLASS_SECOND).replace("Fixture class","Fixture second class"):"")+"]":"[]";
                 else if(path.equals("/api/classes/"+CLASS+"/members")&&method.equals("GET")){memberReads.incrementAndGet();output="["+member(OLD,"first-class@fixture.invalid")+"]";}
                 else if(path.equals("/api/classes/"+CLASS_SECOND+"/members")&&method.equals("GET")){memberReads.incrementAndGet();output="["+member(LATEST,"selected-recipient@fixture.invalid")+","+member(OTHER_STUDENT,"unselected-recipient@fixture.invalid")+"]";}
-                else if(path.equals("/api/v2/teacher/banks")&&method.equals("POST")){check(input.contains("\"name\":\"Fixture second bank\""),"Bank name request");bankCreated.set(true);output=bank(BANK_B,"Fixture second bank");}
+                else if(path.equals("/api/v2/teacher/banks")&&method.equals("POST")){bankPosts.incrementAndGet();check(input.contains("\"name\":\"Fixture second bank\""),"Bank name request");bankCreated.set(true);output=bank(BANK_B,"Fixture second bank");}
                 else if(path.equals("/api/v2/teacher/banks")&&method.equals("GET"))output="["+bank(BANK_A,"Fixture first bank")+(bankCreated.get()?","+bank(BANK_B,"Fixture second bank"):"")+"]";
-                else if(path.equals("/api/v2/teacher/questions")&&method.equals("GET")){questionQuery.set(exchange.getRequestURI().getQuery());output=("bankId="+BANK_B).equals(questionQuery.get())?"[]":"["+question(LATEST,2,"DRAFT","Latest draft fixture")+"]";}
+                else if(path.equals("/api/v2/teacher/questions")&&method.equals("POST")){
+                    manualPosts.incrementAndGet();check(input.contains("Bank manual fixture")&&input.contains(BANK_B),"Manual question payload/bank");
+                    if(rejectManual){status=422;output="{\"message\":\"Fixture validation error\"}";}
+                    else {manual.set(manualQuestion(CLASS_SECOND,1,"DRAFT","Bank manual fixture"));output=manual.get();}
+                }
+                else if(path.equals("/api/v2/teacher/questions/"+OTHER_STUDENT+"/versions")&&method.equals("POST")){
+                    versionPosts.incrementAndGet();check(input.contains("Bank edited fixture")&&!input.contains("bankId"),"New version request without reparenting");manual.set(manualQuestion(ASSIGNMENT,2,"DRAFT","Bank edited fixture"));output=manual.get();
+                }
+                else if(path.startsWith("/api/v2/teacher/questions/"+OTHER_STUDENT+"/versions/")&&path.endsWith("/approve")){
+                    approvalPosts.incrementAndGet();manual.set(manual.get().replace("DRAFT","APPROVED"));output=manual.get();
+                }
+                else if(path.equals("/api/v2/teacher/questions")&&method.equals("GET")){questionQuery.set(exchange.getRequestURI().getQuery());if(rejectQuestionRead){status=503;output="{}";}else output=("bankId="+BANK_B).equals(questionQuery.get())?(manual.get()==null?"[]":"["+manual.get()+"]"):"["+question(LATEST,2,"DRAFT","Latest draft fixture")+"]";}
                 else if(path.equals("/api/v2/teacher/questions/"+QUESTION+"/versions")&&method.equals("GET")){historyReads.incrementAndGet();output="["+question(LATEST,2,"DRAFT","Latest draft fixture")+","+question(OLD,1,"APPROVED","Approved historical fixture")+"]";}
                 else if(path.equals("/api/v2/teacher/quizzes")&&method.equals("POST")){check(input.contains("\"title\":\"Historical version quiz\"")&&input.contains(OLD),"Selected historical version request");quizBody.set(input);output="{\"id\":\""+CLASS+"\",\"title\":\"Historical version quiz\",\"status\":\"READY\",\"questionVersionIds\":[\""+OLD+"\"]}";}
                 else if(path.equals("/api/v2/teacher/quizzes")&&method.equals("GET"))output=quizBody.get()==null?"[]":"[{\"id\":\""+CLASS+"\",\"title\":\"Historical version quiz\",\"status\":\"READY\",\"questionVersionIds\":[\""+OLD+"\"]}]";
@@ -230,7 +305,11 @@ public final class TeacherBehavior {
                     output="[{\"studentId\":\""+LATEST+"\",\"email\":\"selected-recipient@fixture.invalid\",\"attemptsUsed\":1,\"bestScore\":0.75,\"attempts\":[{\"id\":\""+QUESTION+"\",\"attemptNo\":1,\"status\":\"SUBMITTED\",\"startedAt\":\""+NOW+"\",\"deadlineAt\":\""+NOW+"\",\"submittedAt\":\""+NOW+"\",\"earnedPoints\":3,\"possiblePoints\":4,\"normalizedScore\":0.75}]}]";
                 }
                 else if(path.equals("/api/classes/"+CLASS+"/study-summary")&&method.equals("GET")){summaryReads.incrementAndGet();output="[{\"studentId\":\""+OLD+"\",\"email\":\"summary-student@fixture.invalid\",\"completedSessions\":2,\"totalQuestions\":4,\"correctAnswers\":3,\"accuracy\":0.75},{\"studentId\":\""+LATEST+"\",\"email\":\"no-activity@fixture.invalid\",\"completedSessions\":0,\"totalQuestions\":0,\"correctAnswers\":0,\"accuracy\":null}]";}
-                else if(!method.equals("GET")||!Set.of("/api/catalog/subjects","/api/v2/documents").contains(path))throw new AssertionError("Unexpected fixture request: "+method+" "+path);
+                else if(method.equals("GET")&&path.equals("/api/catalog/subjects")){catalogReads.incrementAndGet();output=subjectData.get()==null?"[]":"["+subjectData.get()+"]";}
+                else if(method.equals("POST")&&path.equals("/api/catalog/subjects")){subjectPosts.incrementAndGet();check(input.contains("Fixture subject")&&input.contains("CS"),"subject payload");subjectData.set("{\"id\":\""+CLASS+"\",\"code\":\"CS\",\"name\":\"Fixture subject\"}");output=subjectData.get();}
+                else if(path.equals("/api/catalog/subjects/"+CLASS+"/topics")&&method.equals("GET"))output=topicData.get()==null?"[]":"["+topicData.get()+"]";
+                else if(path.equals("/api/catalog/subjects/"+CLASS+"/topics")&&method.equals("POST")){topicPosts.incrementAndGet();check(input.contains("Fixture topic")&&input.contains("DATA"),"topic payload");topicData.set("{\"id\":\""+CLASS_SECOND+"\",\"code\":\"DATA\",\"name\":\"Fixture topic\"}");output=topicData.get();}
+                else throw new AssertionError("Unexpected fixture request: "+method+" "+path);
             }
         } catch(Throwable failure){fixtureFailure.compareAndSet(null,failure);status=500;output="{}";}
         byte[] data=output.getBytes(StandardCharsets.UTF_8);exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(status,data.length);exchange.getResponseBody().write(data);exchange.close();
@@ -239,6 +318,7 @@ public final class TeacherBehavior {
     private static String member(String id,String email){return "{\"membershipId\":\""+id+"\",\"studentId\":\""+id+"\",\"email\":\""+email+"\",\"joinedAt\":\""+NOW+"\"}";}
     private static String utc(String local){return LocalDateTime.parse(local.replace(' ','T')).atZone(ZoneId.systemDefault()).toInstant().toString();}
     private static void requireString(String body,String key,String value){check(body.contains("\""+key+"\":\""+value+"\""),"Assignment request field mismatch: "+key);}
+    private static String manualQuestion(String version,int number,String status,String stem){return question(version,number,status,stem).replace(QUESTION,OTHER_STUDENT).replace(BANK_A,BANK_B);}
     private static String assignment(){return "{\"id\":\""+ASSIGNMENT+"\",\"classId\":\""+CLASS_SECOND+"\",\"quizId\":\""+CLASS+"\",\"title\":\"Fixture assigned test\",\"opensAt\":\""+utc("2098-01-01 09:00")+"\",\"closesAt\":\""+utc("2098-01-01 10:30")+"\",\"durationMinutes\":35,\"maxAttempts\":3,\"status\":\""+(published.get()?"PUBLISHED":"DRAFT")+"\",\"scoreReleaseAt\":\""+utc("2098-01-01 10:35")+"\",\"answerReleaseAt\":\""+utc("2098-01-01 10:40")+"\",\"answerReleaseMode\":\"AFTER_VALID_SUBMISSION\"}";}
     private static String bank(String id,String name){return "{\"id\":\""+id+"\",\"name\":\""+name+"\",\"archivedAt\":null,\"createdAt\":\""+NOW+"\"}";}
     private static String question(String version,int number,String approval,String stem){return "{\"questionId\":\""+QUESTION+"\",\"versionId\":\""+version+"\",\"bankId\":\""+BANK_A+"\",\"versionNo\":"+number+",\"stem\":\""+stem+"\",\"subjectId\":null,\"topicId\":null,\"difficulty\":\"MEDIUM\",\"approvalStatus\":\""+approval+"\",\"origin\":\"MANUAL\",\"options\":[{\"id\":\""+OLD+"\",\"position\":1,\"text\":\"First\",\"correct\":true},{\"id\":\""+LATEST+"\",\"position\":2,\"text\":\"Second\",\"correct\":false}]}";}

@@ -157,3 +157,9 @@
 .table-row-cell:empty { -fx-background-color: transparent; -fx-border-color: transparent; }
 .table-cell { -fx-border-color: transparent; -fx-alignment: center-left; -fx-padding: 8 10; -fx-text-fill: #566078; -fx-font-size: 12px; }
 .placeholder-card { -fx-padding: 32; }
+
+.quiz-steps { -fx-background-color: -qa-soft; -fx-padding: 14; -fx-font-weight: bold; -fx-text-fill: #533498; }
+.feedback { -fx-text-fill: #993f31; }
+.question-link { -fx-alignment: center-left; -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: #352555; -fx-font-size: 15px; -fx-padding: 4 0; }
+.question-link:focused { -fx-border-color: -qa-primary; }
+.quiz-footer { -fx-padding: 14 30; -fx-background-color: -qa-surface; -fx-border-color: -qa-border transparent transparent transparent; }

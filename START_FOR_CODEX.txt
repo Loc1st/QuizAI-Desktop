@@ -1,0 +1,12 @@
+QUIZAI DESKTOP V2 — CODEX UI HANDOFF
+
+1) Copy `docs/v2/teacher-quiz-2step/` from this package into the real project:
+   D:\HK1 nam 3\DACS4\QuizAI-Desktop\docs\v2\teacher-quiz-2step\
+
+2) In Codex (working in the real project), paste:
+   Doc va thuc hien docs/v2/teacher-quiz-2step/CODEX_TASK.md.
+   Tuan thu 01_APPROVED_UX_SPEC.md, 02_IMPLEMENTATION_CONTRACT.md,
+   03_ACCEPTANCE_TEST_MATRIX.md, 04_TEXT_WIREFRAMES.md.
+   Trien khai code JavaFX thuc te va test. KHONG push GitHub khi chua duoc duyet.
+
+3) Do not copy this zip into source control. Extract documentation only.
