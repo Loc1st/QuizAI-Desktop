@@ -42,6 +42,7 @@ public final class QuizApiClient {
         private final Instant expiresAt;
         private final User user;
         private final Map<UUID, String> joinCodes = new ConcurrentHashMap<>();
+        private volatile ServerDate serverDate;
         private Session(String token, Instant expiresAt, User user) {
             this.token = token;
             this.expiresAt = expiresAt;
@@ -85,6 +86,17 @@ public final class QuizApiClient {
             return null;
         }
         return value == null ? null : value.user;
+    }
+
+    private record ServerDate(Instant value,long received) { }
+    /** Presentation reference only, from a successful response in this session; not deadline authority. */
+    public synchronized Optional<Instant> estimatedServerTime() {
+        Session owner=session;
+        if(owner==null||currentUser()==null)return Optional.empty();
+        ServerDate reference=owner.serverDate;
+        if(reference==null)return Optional.empty();
+        long age=System.nanoTime()-reference.received();
+        return age<0||age>Duration.ofMinutes(5).toNanos()?Optional.empty():Optional.of(reference.value().plusNanos(age));
     }
 
     /** Authenticated V2 business transport sharing this in-memory session. */
@@ -246,6 +258,7 @@ public final class QuizApiClient {
                     .timeout(requestTimeout(method,path)).header("Accept","application/json");
             if(token!=null)builder.header("Authorization","Bearer "+token);
             if(contentType!=null)builder.header("Content-Type",contentType);
+            long sentAt=System.nanoTime();Session requestOwner=session;
             return http.sendAsync(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
                     .handle((response, failure) -> {
                         if (failure != null) throw transportFailure(method,path,failure);
@@ -253,6 +266,17 @@ public final class QuizApiClient {
                         if (status < 200 || status >= 300) {
                             if (status == 401 && token != null) clearIfCurrent(token);
                             throw new ApiException(status, message(status));
+                        }
+                        if(token!=null&&System.nanoTime()-sentAt<Duration.ofSeconds(10).toNanos()) {
+                            synchronized(this) {
+                                Session owner=session;
+                                if(owner!=null&&owner==requestOwner&&owner.token.equals(token)) {
+                                    try {
+                                        Instant date=java.time.ZonedDateTime.parse(response.headers().firstValue("Date").orElse(""),java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+                                        if(owner.serverDate==null||!date.isBefore(owner.serverDate.value()))owner.serverDate=new ServerDate(date,System.nanoTime());
+                                    }catch(java.time.DateTimeException ignored){ /* Optional header: never fall back to device time. */ }
+                                }
+                            }
                         }
                         if (status == 204) return json.nullNode();
                         try { return json.readTree(response.body()); }

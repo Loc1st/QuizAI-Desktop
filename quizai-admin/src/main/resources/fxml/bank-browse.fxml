@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<ScrollPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.quizai.admin.ui.controllers.BankBrowseController" fitToWidth="true" hbarPolicy="NEVER" styleClass="content-scroll">
- <content><VBox styleClass="page" spacing="18">
-  <ProgressIndicator fx:id="progress" prefWidth="24" prefHeight="24" visible="false" managed="false"/>
-  <Label fx:id="feedback" styleClass="feedback" wrapText="true"/>
-  <VBox fx:id="workspace" spacing="18"/>
- </VBox></content>
-</ScrollPane>
+<StackPane fx:id="bankRoot" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.quizai.admin.ui.controllers.BankBrowseController" styleClass="qa-design,bank-page" stylesheets="@../css/quizai-design.css" minWidth="0" minHeight="0">
+ <VBox spacing="12" minWidth="0" minHeight="0">
+ <HBox spacing="12" alignment="CENTER_LEFT">
+  <ProgressIndicator fx:id="progress" prefWidth="24" prefHeight="24" maxWidth="24" maxHeight="24" visible="false" managed="false"/>
+  <Label fx:id="feedback" wrapText="true" styleClass="qa-status"/>
+ </HBox>
+ <VBox fx:id="workspace" spacing="16" VBox.vgrow="ALWAYS" minHeight="0" minWidth="0"/>
+ </VBox>
+ <StackPane fx:id="detailOverlay" pickOnBounds="false"/>
+</StackPane>

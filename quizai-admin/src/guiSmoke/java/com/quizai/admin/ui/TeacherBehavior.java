@@ -6,6 +6,7 @@ import com.quizai.admin.ui.navigation.Screen;
 import com.quizai.common.api.ApiModels.Bank;
 import com.quizai.common.api.ApiModels.ClassView;
 import com.quizai.common.api.QuizApiClient;
+import com.quizai.common.api.ApiModels.StudentStudySummary;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import javafx.animation.AnimationTimer;
@@ -187,8 +188,12 @@ public final class TeacherBehavior {
     private static void summaryRendersOnlyServerAggregates(QuizApiClient api) throws Exception {
         open(api,Screen.SUMMARY);await(()->!progress()&&hasCombo("teacher-summary-class"),"summary class list");
         fx(()->{ComboBox<?> groups=combo("teacher-summary-class");check(groups.getItems().size()==1,"Summary uses returned classes");check(groups.getItems().getFirst() instanceof ClassView,"Configured controller must use class DTO");groups.getSelectionModel().selectFirst();return null;});
-        await(()->summaryReads.get()==1&&!progress()&&labelText().contains("summary-student@fixture.invalid"),"study-summary response");
-        check(fx(()->labelText().contains("75%")&&labelText().contains("Lượt luyện tập đã hoàn thành: 2")&&labelText().contains("Chưa có dữ liệu")),"Summary must render server counts, ratio and null-accuracy empty state");
+        await(()->summaryReads.get()==1&&!progress()&&view.lookup("#learning-table")!=null,"study-summary response");
+        check(fx(()->{
+            @SuppressWarnings("unchecked") TableView<StudentStudySummary> table=(TableView<StudentStudySummary>)view.lookup("#learning-table");
+            StudentStudySummary actual=table.getItems().stream().filter(r->r.email().equals("summary-student@fixture.invalid")).findFirst().orElseThrow();
+            return labelText().contains("75%")&&actual.completedSessions()==2&&actual.totalQuestions()==4&&actual.correctAnswers()==3&&actual.accuracy().compareTo(new java.math.BigDecimal(".75"))==0&&table.getItems().stream().anyMatch(r->r.email().equals("no-activity@fixture.invalid")&&r.accuracy()==null);
+        }),"Summary must render server counts, ratio and null-accuracy empty state");
         check(fx(()->labelText().contains("Không hiển thị tài liệu")),"Summary must explain student privacy");
         System.out.println("PASS teacher SUMMARY calls class study-summary endpoint and renders actual aggregate/null data");
     }
@@ -196,8 +201,9 @@ public final class TeacherBehavior {
     private static void assignmentCreatePublishAndResultsUseServerState(QuizApiClient api) throws Exception {
         api.v2().createQuiz("Historical version quiz",List.of(UUID.fromString(OLD))).get(5,TimeUnit.SECONDS);
         assignmentMode.set(true);open(api,Screen.ASSIGN);
-        await(()->!progress()&&hasButton("+ Giao bài"),"separate assignment list");click("+ Giao bài");
+        await(()->!progress()&&hasButton("+ Giao bài mới"),"separate assignment list");click("+ Giao bài mới");click("Chọn bộ đề có sẵn");await(()->!progress(),"quiz source catalog");
         await(()->!progress()&&hasCombo("teacher-assignment-class"),"assignment form load");
+        fx(()->{((ListView<?>)view.lookup("#assignment-quiz-list")).getSelectionModel().selectFirst();button("Tiếp tục").fire();return null;});await(()->!progress(),"quiz preview before settings");
         fx(()->{combo("teacher-assignment-class").getSelectionModel().selectFirst();return null;});
         await(()->memberReads.get()==1&&!progress()&&hasCheckBox("first-class@fixture.invalid"),"first class members");
         fx(()->{combo("teacher-assignment-class").getSelectionModel().select(1);return null;});
@@ -205,7 +211,6 @@ public final class TeacherBehavior {
         check(!fx(()->hasCheckBox("first-class@fixture.invalid")),"Changing class must remove stale recipient controls");
         fx(()->{
             field("Tên bài kiểm tra").setText("Fixture assigned test");
-            combo("teacher-assignment-quiz").getSelectionModel().selectFirst();
             field("Mở: yyyy-MM-dd HH:mm").setText("2098-01-01 09:00");
             field("Đóng: yyyy-MM-dd HH:mm").setText("2098-01-01 10:30");
             setSpinner("teacher-assignment-duration",35);setSpinner("teacher-assignment-max-attempts",3);
@@ -214,14 +219,14 @@ public final class TeacherBehavior {
             combo("teacher-assignment-release-mode").getSelectionModel().selectFirst();
             checkBox("Giao cho tất cả thành viên hiện tại").fire();
             checkBox("selected-recipient@fixture.invalid").fire();
-            button("Xem trước bộ đề").fire();return null;
+            return null;
         });
-        await(()->!progress()&&labelText().contains("Approved historical fixture"),"preview resolves exact historical quiz versions");
-        captureAssignment("assignment-form");
-        fx(()->{Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Về danh sách bài giao").fire();check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Inline Back cancellation preserves assignment input");Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Kiểm tra & giao bài").fire();check(assignmentBody.get()==null&&!published.get(),"Cancel final confirmation must not create or publish");return null;});
-        rejectAssignment=true;fx(()->{Platform.runLater(()->answerDialog(ButtonType.OK));button("Kiểm tra & giao bài").fire();return null;});
+        await(()->!progress(),"exact-version preview read completed");click("Tiếp tục");
+        await(()->!progress()&&labelText().contains("Approved historical fixture"),"preview resolves exact historical quiz versions");captureAssignment("assignment-form");
+        fx(()->{Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Về danh sách bài giao").fire();check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Inline Back cancellation preserves assignment input");Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Xác nhận giao bài").fire();check(assignmentBody.get()==null&&!published.get(),"Cancel final confirmation must not create or publish");return null;});
+        rejectAssignment=true;fx(()->{Platform.runLater(()->answerDialog(ButtonType.OK));button("Xác nhận giao bài").fire();return null;});
         await(()->!progress()&&labelText().contains("Máy chủ từ chối cấu hình"),"definite 400 retains correctable form");
-        rejectAssignment=false;fx(()->{check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Rejected assignment keeps input for correction");Platform.runLater(()->answerDialog(ButtonType.OK));button("Kiểm tra & giao bài").fire();return null;});
+        rejectAssignment=false;fx(()->{check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Rejected assignment keeps input for correction");Platform.runLater(()->answerDialog(ButtonType.OK));button("Xác nhận giao bài").fire();return null;});
         await(()->published.get()&&!progress()&&labelText().contains("Đã giao")&&!hasButton("Giao bài / đóng băng đề"),"publish and canonical assignment reload");
         check(fx(()->labelText().contains("Fixture assigned test")&&labelText().contains("35 phút · 3 lượt")),"Published assignment renders server configuration");
         captureAssignment("assignments");

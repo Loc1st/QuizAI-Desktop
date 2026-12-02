@@ -1,0 +1,74 @@
+/* TASK009D/E: native charts and dashboards, opt-in only. V1 palette remains authoritative. */
+.qa-design.analytics-workspace {
+ -data-purple: #7047EB; -data-blue: #568FE9; -data-green: #36B78B;
+ -data-amber: #E9AA49; -data-rose: #E76B81; -data-cyan: #32B9C5;
+ -data-light-purple: #9474ED; -data-neutral: #D6DAE6; -data-light-rose: #F19AA9;
+ -fx-background-color: -qa-bg; -fx-font-family: "Segoe UI"; -fx-font-size: 14px;
+}
+.qa-design.analytics-workspace .analytics-header { -fx-padding: 20 24 12 24; -fx-background-color: -qa-bg; }
+.qa-design.analytics-workspace .analytics-content { -fx-padding: 12 24 24 24; -fx-spacing: 16; }
+.qa-design.analytics-workspace .analytics-panel, .qa-design.analytics-workspace .analytics-kpi {
+ -fx-background-color: -qa-surface; -fx-border-color: -qa-border;
+ -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 16; -fx-min-width: 0;
+}
+.qa-design.analytics-workspace .analytics-kpi { -fx-padding: 12 16; }
+.qa-design.analytics-workspace .analytics-kpi-value { -fx-font-size: 27px; -fx-font-weight: bold; -fx-text-fill: -qa-text; }
+.qa-design.analytics-workspace .analytics-kpi-note { -fx-font-size: 12px; -fx-text-fill: -qa-secondary; }
+.qa-design.analytics-workspace .analytics-icon-tile { -fx-background-color: -qa-section; -fx-background-radius: 12; }
+.qa-design.analytics-workspace .icon-stroke { -fx-fill: transparent; -fx-stroke: -qa-primary; -fx-stroke-width: 1.7; }
+.qa-design.analytics-workspace .analytics-empty { -fx-padding: 32 16; -fx-min-height: 180; }
+.qa-design.analytics-workspace .analytics-donut-value { -fx-font-size: 24px; -fx-font-weight: bold; }
+.qa-design.analytics-workspace .analytics-donut-layout { -fx-padding: 8 0; }
+.qa-design.analytics-workspace .analytics-legend-value, .qa-design.analytics-workspace .analytics-row-title { -fx-font-size: 14px; -fx-font-weight: bold; }
+.qa-design.analytics-workspace .analytics-activity-name { -fx-font-size: 13px; }
+.qa-design.analytics-workspace .qa-status.qa-error { -fx-text-fill: -qa-hard-text; }
+.qa-design.analytics-workspace .qa-button { -fx-min-height: 38; -fx-background-radius: 8; -fx-border-radius: 8; -fx-font-size: 14px; }
+.qa-design.analytics-workspace .text-field { -fx-min-height: 38; -fx-pref-height: 38; -fx-background-radius: 8; -fx-border-radius: 8; -fx-font-size: 14px; }
+.qa-design.analytics-workspace .combo-box { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-border-color: -qa-border; -fx-background-radius: 8; -fx-border-radius: 8; -fx-min-height: 38; -fx-pref-height: 38; -fx-padding: 0; }
+.qa-design.analytics-workspace .combo-box > .list-cell { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 8 10; -fx-font-size: 14px; }
+.qa-design.analytics-workspace .combo-box .arrow-button { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 12; }
+.qa-design.analytics-workspace .combo-box .arrow { -fx-background-color: -qa-secondary; }
+.qa-design.analytics-workspace .combo-box:focused, .qa-design.analytics-workspace .date-picker:focused { -fx-border-color: -qa-primary; }
+.qa-design.analytics-workspace .table-view { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 1; -fx-table-cell-border-color: transparent; }
+.qa-design.analytics-workspace .table-view .column-header-background, .qa-design.analytics-workspace .table-view .column-header, .qa-design.analytics-workspace .table-view .filler { -fx-background-color: -qa-section; -fx-background-insets: 0; }
+.qa-design.analytics-workspace .table-view .column-header { -fx-border-color: transparent transparent -qa-border transparent; -fx-min-height: 42; -fx-pref-height: 42; -fx-padding: 6 8; }
+.qa-design.analytics-workspace .table-view .column-header .label { -fx-font-size: 13px; -fx-font-weight: bold; -fx-alignment: center-left; -fx-wrap-text: true; -fx-padding: 0; }
+.qa-design.analytics-workspace .table-view .table-row-cell { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-cell-size: 48; }
+.qa-design.analytics-workspace .table-view .table-row-cell:filled:hover { -fx-background-color: -qa-hover; }
+.qa-design.analytics-workspace .table-view .table-row-cell:filled:selected { -fx-background-color: -qa-selected; -fx-table-cell-border-color: transparent; }
+.qa-design.analytics-workspace .table-view .table-cell { -fx-border-color: transparent transparent -qa-border transparent; -fx-padding: 10 8; -fx-alignment: center-left; -fx-text-fill: -qa-text; -fx-font-size: 13px; }
+.qa-design.analytics-workspace .table-view .table-cell.analytics-ratio-cell { -fx-padding: 4 8; -fx-wrap-text: true; }
+.qa-design.analytics-workspace .table-view .table-row-cell:empty .table-cell { -fx-border-color: transparent; }
+.qa-design.analytics-workspace .table-view:focused { -fx-border-color: -qa-primary; }
+.qa-design.analytics-workspace .analytics-status-badge { -fx-font-size: 13px; -fx-padding: 4 8; -fx-background-radius: 6; -fx-font-weight: bold; }
+.qa-design.analytics-workspace .analytics-graded { -fx-background-color: -qa-easy-bg; -fx-text-fill: -qa-easy-text; }
+.qa-design.analytics-workspace .analytics-pending { -fx-background-color: -qa-selected; -fx-text-fill: -qa-selected-text; }
+.qa-design.analytics-workspace .analytics-progress { -fx-pref-height: 14; -fx-min-height: 14; -fx-max-height: 14; -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.qa-design.analytics-workspace .analytics-progress > .track { -fx-background-color: -qa-section; -fx-background-insets: 0; -fx-background-radius: 7; }
+.qa-design.analytics-workspace .analytics-progress > .bar { -fx-background-color: -fx-accent; -fx-background-insets: 0; -fx-background-radius: 7; -fx-padding: 0; }
+.qa-design.analytics-workspace .list-view .list-cell { -fx-padding: 10 8; }
+.qa-design.analytics-workspace .chart { -fx-background-color: -qa-surface; -fx-padding: 4 0 0 0; }
+.qa-design.analytics-workspace .chart-content { -fx-padding: 8 4 0 0; }
+.qa-design.analytics-workspace .chart-plot-background { -fx-background-color: -qa-surface; }
+.qa-design.analytics-workspace .chart-horizontal-grid-lines { -fx-stroke: -qa-border; -fx-stroke-width: 1; }
+.qa-design.analytics-workspace .chart-vertical-grid-lines, .qa-design.analytics-workspace .chart-alternative-row-fill { -fx-stroke: transparent; -fx-fill: transparent; }
+.qa-design.analytics-workspace .axis { -fx-tick-label-fill: -qa-secondary; -fx-tick-label-font-size: 13px; }
+.qa-design.analytics-workspace .axis-label { -fx-text-fill: -qa-secondary; -fx-font-size: 13px; }
+.qa-design.analytics-workspace .axis-tick-mark { -fx-stroke: -qa-border; }
+.qa-design.analytics-workspace .chart-bar { -fx-background-insets: 0; }
+.qa-design.analytics-workspace .analytics-bar-value { -fx-font-size: 13px; -fx-font-weight: bold; }
+.qa-design.analytics-workspace .analytics-detail { -fx-padding: 16; -fx-spacing: 12; -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-background-radius: 10; -fx-border-radius: 10; }
+.qa-design.analytics-workspace .analytics-detail-score { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: -qa-selected-text; }
+.qa-design.analytics-workspace .analytics-attempt { -fx-background-color: -qa-section; -fx-background-radius: 8; -fx-padding: 12; }
+.qa-design.analytics-workspace.dialog-pane, .qa-design.analytics-workspace.dialog-pane .header-panel { -fx-background-color: -qa-surface; }
+.qa-design.analytics-workspace.dialog-pane { -fx-padding: 16; }
+.qa-design.analytics-workspace.dialog-pane .button { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-background-radius: 8; -fx-border-radius: 8; -fx-min-height: 38; -fx-padding: 8 16; -fx-text-fill: -qa-selected-text; }
+.qa-design.analytics-workspace.dialog-pane .button.qa-primary { -fx-background-color: -qa-primary; -fx-text-fill: white; -fx-border-color: -qa-primary; }
+.qa-design.analytics-workspace.dialog-pane .button:focused { -fx-border-color: -qa-selected-text; }
+.qa-design.analytics-workspace .date-picker { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; }
+.qa-design.analytics-workspace .date-picker .arrow-button { -fx-background-color: -qa-section; -fx-background-insets: 0; -fx-background-radius: 0 8 8 0; }
+.qa-design.analytics-workspace .date-picker .arrow { -fx-background-color: -qa-primary; }
+.qa-design.analytics-workspace .date-picker-popup { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; }
+.qa-design.analytics-workspace .date-picker-popup .month-year-pane { -fx-background-color: -qa-section; -fx-background-insets: 0; }
+
+.qa-design.analytics-workspace .analytics-kpi-value.analytics-kpi-empty { -fx-font-size: 18px; }

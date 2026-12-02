@@ -1,0 +1,29 @@
+/* TASK009F: opt-in overview, after base V1 + analytics. */
+.qa-design.overview-workspace { -fx-background-color: -qa-bg; }
+.qa-design.overview-workspace .dashboard-body { -fx-padding: 8 24 24 24; -fx-spacing: 16; }
+.qa-design.overview-workspace .dashboard-toolbar { -fx-padding: 16 24 8 24; }
+.qa-design.overview-workspace .dashboard-toolbar .qa-secondary { -fx-font-size: 12px; }
+.qa-design.overview-workspace .dashboard-hero { -fx-padding: 20 24; -fx-background-radius: 14; -fx-background-color: linear-gradient(to right, #F0E9FF, #E6DCFF); }
+.qa-design.overview-workspace .dashboard-hero-title { -fx-font-size: 30px; -fx-font-weight: bold; -fx-text-fill: #291652; }
+.qa-design.overview-workspace .dashboard-hero-copy { -fx-font-size: 14px; -fx-text-fill: #51416F; -fx-line-spacing: 2px; }
+.qa-design.overview-workspace .dashboard-hero .qa-button { -fx-background-color: #FFFFFF; -fx-border-color: #D7C9F7; -fx-padding: 8 16; }
+.qa-design.overview-workspace .dashboard-hero .qa-primary { -fx-background-color: -qa-primary; -fx-border-color: -qa-primary; }
+.qa-design.overview-workspace .dashboard-kpi { -fx-padding: 0; -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-background-radius: 12; -fx-border-radius: 12; -fx-cursor: hand; -fx-content-display: graphic-only; }
+.qa-design.overview-workspace .dashboard-kpi-content { -fx-padding: 12 16; }
+.qa-design.overview-workspace .dashboard-kpi:hover { -fx-background-color: #FAF8FF; -fx-border-color: #C5B1F4; }
+.qa-design.overview-workspace .dashboard-kpi:focused { -fx-border-color: -qa-primary; -fx-border-width: 2; }
+.qa-design.overview-workspace .dashboard-kpi:armed { -fx-background-color: -qa-selected; }
+.qa-design.overview-workspace .analytics-kpi-value { -fx-font-size: 32px; }
+.qa-design.overview-workspace .analytics-panel { -fx-background-radius: 12; -fx-border-radius: 12; }
+.qa-design.overview-workspace .dashboard-row-title { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -qa-text; }
+.qa-design.overview-workspace .dashboard-task-row, .qa-design.overview-workspace .dashboard-assignment-row { -fx-padding: 10 0; -fx-border-color: transparent transparent -qa-border transparent; }
+.qa-design.overview-workspace .dashboard-task-count { -fx-font-size: 21px; -fx-font-weight: bold; }
+.qa-design.overview-workspace .dashboard-guidance { -fx-padding: 12 0; }
+.qa-design.overview-workspace .dashboard-spotlight { -fx-font-size: 14px; -fx-line-spacing: 5px; -fx-padding: 10 12; -fx-background-color: -qa-section; -fx-background-radius: 8; }
+.qa-design.overview-workspace .dashboard-inline-chart { -fx-border-color: transparent; -fx-padding: 0; }
+.qa-design.overview-workspace .dashboard-shortcut { -fx-padding: 12; -fx-background-color: #FAF8FF; -fx-border-color: -qa-border; -fx-min-height: 72; -fx-alignment: center-left; }
+.qa-design.overview-workspace .dashboard-shortcut:hover { -fx-background-color: -qa-hover; -fx-border-color: #C5B1F4; }
+.qa-design.overview-workspace .dashboard-shortcut:focused { -fx-border-color: -qa-primary; }
+.qa-design.overview-workspace .dashboard-shortcut:armed { -fx-background-color: -qa-selected; }
+
+.qa-design.overview-workspace .qa-primary .icon-stroke { -fx-stroke: white; }

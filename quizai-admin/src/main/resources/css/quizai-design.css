@@ -1,0 +1,129 @@
+/* Opt-in JavaFX design system. Looked-up colors, never browser variables. */
+.qa-design {
+ -qa-primary: #7047EB; -qa-selected: #EDE7FF; -qa-selected-text: #5930C9;
+ -qa-bg: #F7F7FC; -qa-surface: #FFFFFF; -qa-text: #19162D; -qa-secondary: #6B7280;
+ -qa-border: #E2E0EB; -qa-section: #F2EFFB; -qa-hover: #F0EBFF;
+ -qa-easy-bg: #E6F5E8; -qa-easy-text: #237A35;
+ -qa-medium-bg: #EDE7FF; -qa-medium-text: #5930C9;
+ -qa-hard-bg: #FCE5E7; -qa-hard-text: #B42332;
+ -fx-font-family: "Segoe UI"; -fx-font-size: 14px; -fx-background-color: -qa-bg;
+ -fx-accent: -qa-primary; -fx-focus-color: -qa-primary; -fx-faint-focus-color: transparent;
+}
+.qa-design.bank-page { -fx-padding: 16 24 24 24; }
+.qa-design .label { -fx-text-fill: -qa-text; }
+.qa-design .qa-page-title { -fx-font-size: 26px; -fx-font-weight: bold; }
+.qa-design .qa-section-title { -fx-font-size: 17px; -fx-font-weight: bold; }
+.qa-design .qa-secondary { -fx-text-fill: -qa-secondary; -fx-font-size: 13px; }
+.qa-design .qa-body { -fx-font-size: 14px; -fx-line-spacing: 3px; }
+.qa-design .qa-panel { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 16; }
+.qa-design .qa-panel-title { -fx-font-size: 17px; -fx-font-weight: bold; -fx-background-color: -qa-section; -fx-padding: 8 12; -fx-background-radius: 6; -fx-max-width: infinity; }
+.qa-design .scroll-pane, .qa-design .scroll-pane > .viewport { -fx-background-color: transparent; }
+.qa-design .qa-button, .qa-design .qa-select {
+ -fx-background-color: -qa-surface; -fx-text-fill: -qa-text; -fx-border-color: -qa-border;
+ -fx-background-radius: 6; -fx-border-radius: 6; -fx-border-width: 1; -fx-padding: 8 12;
+ -fx-min-height: 36; -fx-font-size: 13px; -fx-cursor: hand;
+}
+.qa-design .qa-button:hover, .qa-design .qa-select:hover { -fx-background-color: -qa-hover; }
+.qa-design .qa-select:selected, .qa-design .qa-chip { -fx-background-color: -qa-selected; -fx-text-fill: -qa-selected-text; -fx-border-color: -qa-selected; }
+.qa-design .qa-primary { -fx-background-color: -qa-primary; -fx-text-fill: white; -fx-border-color: -qa-primary; }
+.qa-design .qa-primary:hover { -fx-background-color: -qa-selected-text; }
+.qa-design .text-field, .qa-design .qa-input, .qa-design .qa-search { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 8 12; -fx-min-height: 38; -fx-font-size: 13px; -fx-text-fill: -qa-text; -fx-prompt-text-fill: -qa-secondary; -fx-highlight-fill: -qa-selected; -fx-highlight-text-fill: -qa-selected-text; }
+.qa-design .qa-button:focused, .qa-design .qa-select:focused, .qa-design .text-field:focused { -fx-border-color: -qa-primary; -fx-border-width: 2; -fx-border-insets: -1; }
+.qa-design .qa-button:disabled, .qa-design .qa-select:disabled, .qa-design .text-field:disabled { -fx-opacity: 0.5; -fx-cursor: default; }
+.qa-design .list-view { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 4; }
+.qa-design .list-cell { -fx-background-color: -qa-surface; -fx-padding: 16 12; -fx-border-color: transparent transparent -qa-border transparent; }
+.qa-design .list-cell:empty { -fx-border-color: transparent; }
+.qa-design .list-cell:filled:hover { -fx-background-color: -qa-hover; }
+.qa-design .list-cell:filled:selected { -fx-background-color: -qa-selected; }
+.qa-design .list-cell:filled:focused { -fx-border-color: -qa-primary; }
+.qa-design .qa-badge { -fx-padding: 4 8; -fx-background-radius: 6; -fx-font-size: 13px; -fx-font-weight: bold; }
+.qa-design .qa-easy, .qa-design .qa-correct { -fx-background-color: -qa-easy-bg; -fx-text-fill: -qa-easy-text; }
+.qa-design .qa-medium { -fx-background-color: -qa-medium-bg; -fx-text-fill: -qa-medium-text; }
+.qa-design .qa-hard { -fx-background-color: -qa-hard-bg; -fx-text-fill: -qa-hard-text; }
+.qa-design .qa-option, .qa-design .qa-correct { -fx-padding: 12; -fx-background-radius: 6; -fx-border-radius: 6; -fx-border-color: -qa-border; -fx-line-spacing: 3; }
+.qa-design .qa-status:error, .qa-design .qa-error { -fx-text-fill: -qa-hard-text; -fx-font-size: 13px; }
+.qa-design .progress-indicator, .qa-design .qa-loading { -fx-progress-color: -qa-primary; }
+.qa-design .qa-dialog { -fx-background-color: -qa-surface; -fx-padding: 24; }
+.qa-design .qa-detail { -fx-min-width: 0; }
+
+/* V1 opt-in component contracts; existing geometry remains authoritative. */
+.qa-design .qa-status { -fx-text-fill: -qa-secondary; -fx-font-size: 13px; }
+.qa-design .qa-status:error { -fx-text-fill: -qa-hard-text; }
+.qa-design .qa-button:armed, .qa-design .qa-select:armed { -fx-background-color: -qa-selected; -fx-border-color: -qa-selected-text; }
+.qa-design .qa-primary:armed { -fx-background-color: -qa-selected-text; -fx-text-fill: white; }
+.qa-design .qa-tertiary { -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: -qa-selected-text; }
+.qa-design .qa-tertiary:hover { -fx-background-color: -qa-hover; }
+.qa-design .qa-tertiary:focused { -fx-border-color: -qa-primary; }
+.qa-design .qa-input:focused, .qa-design .qa-search:focused { -fx-border-color: -qa-primary; }
+.qa-design .qa-input:disabled, .qa-design .qa-search:disabled { -fx-opacity: 0.5; }
+.qa-design .qa-list-row { -fx-padding: 16 12; -fx-background-color: -qa-surface; }
+.qa-design .qa-list-row:hover { -fx-background-color: -qa-hover; }
+.qa-design .qa-list-row:selected { -fx-background-color: -qa-selected; }
+.qa-design .qa-toast { -fx-background-color: -qa-selected; -fx-padding: 12 16; -fx-background-radius: 8; }
+.qa-design .qa-toast .label { -fx-text-fill: -qa-selected-text; }
+.qa-design .qa-toast.qa-error { -fx-background-color: -qa-hard-bg; }
+.qa-design .qa-toast.qa-error .label { -fx-text-fill: -qa-hard-text; }
+.qa-design .qa-toast.qa-success { -fx-background-color: -qa-easy-bg; }
+.qa-design .qa-toast.qa-success .label { -fx-text-fill: -qa-easy-text; }
+.qa-design .scroll-bar:vertical, .qa-design .scroll-bar:horizontal { -fx-background-color: transparent; -fx-pref-width: 9; -fx-pref-height: 9; }
+.qa-design .scroll-bar .track { -fx-background-color: transparent; }
+.qa-design .scroll-bar .thumb { -fx-background-color: -qa-border; -fx-background-radius: 6; -fx-background-insets: 2; }
+.qa-design .scroll-bar .thumb:hover, .qa-design .scroll-bar .thumb:pressed { -fx-background-color: -qa-secondary; }
+/* Spacing classes apply padding; JavaFX layout spacing remains set by its container. */
+.qa-design .qa-inset-4 { -fx-padding: 4; }
+.qa-design .qa-inset-8 { -fx-padding: 8; }
+.qa-design .qa-inset-12 { -fx-padding: 12; }
+.qa-design .qa-inset-16 { -fx-padding: 16; }
+.qa-design .qa-inset-24 { -fx-padding: 24; }
+
+/* TASK009B: opt-in builder extension of V1. */
+.qa-design.quiz-builder .page-title { -fx-font-size: 26px; -fx-text-fill: -qa-text; }
+.qa-design.quiz-builder .section-title { -fx-font-size: 17px; }
+.qa-design.quiz-builder .caption, .qa-design.quiz-builder .muted { -fx-font-size: 13px; -fx-text-fill: -qa-secondary; }
+.qa-design.quiz-builder .card { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 16; -fx-effect: null; }
+.qa-design.quiz-builder .qa-method-card { -fx-padding: 24; -fx-min-height: 220; }
+.qa-design.quiz-builder .combo-box, .qa-design.quiz-builder .text-area { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-border-radius: 6; -fx-font-size: 13px; }
+.qa-design.quiz-builder .text-area .content { -fx-background-color: -qa-surface; }
+.qa-design.quiz-builder .quiz-footer { -fx-background-color: -qa-surface; -fx-padding: 12 24; -fx-border-color: -qa-border transparent transparent transparent; }
+.qa-design.quiz-builder .icon-stroke { -fx-stroke: -qa-primary; }
+
+/* TASK009B-FIX: control skins and layout roles, strictly scoped to builder/dialog. */
+.qa-design.quiz-builder { -fx-font-size: 14px; }
+.qa-design.quiz-builder .page { -fx-padding: 24; }
+.qa-design.quiz-builder .card, .qa-design.quiz-builder .qa-panel { -fx-padding: 16; -fx-background-radius: 10; -fx-border-radius: 10; }
+.qa-design.quiz-builder .card { -fx-spacing: 10; }
+.qa-design.quiz-builder .qa-button, .qa-design.quiz-builder .qa-select { -fx-font-size: 14px; -fx-min-height: 38; -fx-padding: 8 12; -fx-background-radius: 8; -fx-border-radius: 8; }
+.qa-design.quiz-builder .text-field { -fx-min-height: 38; -fx-pref-height: 38; -fx-padding: 8 10; -fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; }
+.qa-design.quiz-builder .combo-box { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; -fx-min-height: 38; -fx-pref-height: 38; -fx-padding: 0; }
+.qa-design.quiz-builder .combo-box > .list-cell { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 8 10; -fx-font-size: 14px; -fx-text-fill: -qa-text; }
+.qa-design.quiz-builder .combo-box > .arrow-button { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 12; }
+.qa-design.quiz-builder .combo-box > .arrow-button > .arrow { -fx-background-color: -qa-secondary; }
+.qa-design.quiz-builder .combo-box:focused { -fx-border-color: -qa-primary; }
+.qa-design.quiz-builder .text-area { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-border-color: -qa-border; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 3; -fx-font-size: 14px; }
+.qa-design.quiz-builder .text-area .content { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-padding: 8; }
+.qa-design.quiz-builder .radio-button { -fx-padding: 0; -fx-background-color: transparent; }
+.qa-design.quiz-builder .radio-button > .radio { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-border-color: -qa-secondary; -fx-border-width: 1; -fx-border-radius: 12; -fx-padding: 4; }
+.qa-design.quiz-builder .radio-button:selected > .radio { -fx-border-color: -qa-primary; }
+.qa-design.quiz-builder .radio-button:selected > .radio > .dot { -fx-background-color: -qa-primary; -fx-background-insets: 0; }
+.qa-design.quiz-builder .titled-pane > .title { -fx-background-color: -qa-section; -fx-background-insets: 0; -fx-background-radius: 8; -fx-padding: 8 10; }
+.qa-design.quiz-builder .titled-pane > .content { -fx-background-color: -qa-surface; -fx-border-color: -qa-border; -fx-padding: 8; }
+.qa-design.quiz-builder .titled-pane > .title > .arrow-button .arrow { -fx-background-color: -qa-selected-text; }
+.qa-design.quiz-builder .spinner, .qa-design.quiz-builder .spinner .increment-arrow-button, .qa-design.quiz-builder .spinner .decrement-arrow-button { -fx-background-color: -qa-surface; -fx-background-insets: 0; -fx-border-color: -qa-border; }
+.qa-design.quiz-builder .quiz-catalog-box { -fx-background-color: -qa-section; -fx-background-radius: 8; -fx-padding: 12; }
+.qa-design.quiz-builder .quiz-catalog-box .qa-select:selected { -fx-background-color: -qa-primary; -fx-text-fill: white; }
+.qa-design.quiz-builder .quiz-icon-tile { -fx-background-color: -qa-section; -fx-background-radius: 14; }
+.qa-design.quiz-builder .quiz-option-letter { -fx-background-color: -qa-selected; -fx-text-fill: -qa-selected-text; -fx-padding: 8; -fx-background-radius: 6; -fx-font-weight: bold; -fx-min-width: 34; -fx-alignment: center; }
+.qa-design.quiz-builder .quiz-icon-button { -fx-padding: 6; -fx-min-width: 34; -fx-max-width: 34; }
+.qa-design.quiz-builder .quiz-choice-panel { -fx-padding: 24; -fx-spacing: 24; }
+.qa-design.quiz-builder .qa-method-card { -fx-padding: 24 16; -fx-min-height: 310; -fx-pref-height: 310; -fx-spacing: 16; }
+.qa-design.quiz-builder .quiz-method-title { -fx-font-size: 20px; -fx-font-weight: bold; }
+.qa-design.quiz-builder .quiz-choice-title { -fx-font-size: 22px; -fx-font-weight: bold; }
+.qa-design.quiz-builder .quiz-step-circle, .qa-design.quiz-builder .quiz-step-active { -fx-min-width: 32; -fx-min-height: 32; -fx-alignment: center; -fx-background-radius: 20; -fx-border-radius: 20; -fx-border-color: -qa-border; -fx-background-color: -qa-surface; }
+.qa-design.quiz-builder .quiz-step-active { -fx-background-color: -qa-primary; -fx-text-fill: white; -fx-border-color: -qa-primary; }
+.qa-design.quiz-builder .quiz-step-line { -fx-background-color: -qa-border; }
+.qa-design.quiz-catalog-dialog { -fx-background-color: -qa-surface; -fx-padding: 20; }
+.qa-design.quiz-catalog-dialog .button { -fx-background-color: -qa-selected; -fx-text-fill: -qa-selected-text; -fx-background-radius: 8; -fx-min-height: 38; -fx-padding: 8 16; }
+.qa-design.quiz-catalog-dialog .button:default { -fx-background-color: -qa-primary; -fx-text-fill: white; }
+.qa-design.quiz-catalog-dialog .button:focused { -fx-border-color: -qa-primary; -fx-border-radius: 8; }
+
+.qa-design.quiz-builder .quiz-review-row { -fx-padding: 12 16; -fx-spacing: 8; }

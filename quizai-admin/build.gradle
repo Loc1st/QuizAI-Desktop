@@ -80,3 +80,47 @@ tasks.register('authoringWorkflowBehaviorTest', JavaExec) {
         jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
     }
 }
+
+// TASK-009A: native rendering and behavior; loopback fixtures, no DEV writes.
+tasks.register('bankBrowseBehaviorTest', JavaExec) {
+    group = 'verification'
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.BankBrowseBehavior'
+    workingDir = rootProject.projectDir
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}
+
+// TASK009D/E native results/learning dashboards; localhost aggregate fixtures only.
+tasks.register('analyticsDashboardBehaviorTest', JavaExec) {
+    group = 'verification'
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.AnalyticsDashboardBehavior'
+    workingDir = rootProject.projectDir
+    systemProperty 'quizai.analytics.before', project.hasProperty('analyticsBefore')
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}
+
+// TASK009F: full native overview against isolated HTTP fixtures.
+tasks.register('overviewDashboardBehaviorTest', JavaExec) {
+    group = 'verification'
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.OverviewDashboardBehavior'
+    workingDir = rootProject.projectDir
+    systemProperty 'quizai.overview.before', project.hasProperty('overviewBefore')
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}

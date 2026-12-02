@@ -45,12 +45,12 @@ public final class QuizBuilderBehavior {
         api.login("teacher@fixture.invalid","fixture-only").get(5,TimeUnit.SECONDS);
         try {
             fx(()->{FXMLLoader loader=new FXMLLoader(QuizBuilderBehavior.class.getResource("/fxml/quiz-builder.fxml"));root=loader.load();builder=loader.getController();stage=new Stage();Scene scene=new Scene(root,1024,720);scene.getStylesheets().add(QuizBuilderBehavior.class.getResource("/css/theme.css").toExternalForm());root.getStyleClass().add("theme-light");stage.setScene(scene);stage.show();builder.configure(api,()->{throw new AssertionError("Session expired");},assigned::set);return null;});
-            await(()->has("+ Tạo bộ đề"));click("+ Tạo bộ đề");await(()->has("Tạo thủ công")&&!busy());
-            fx(()->{check(has("Nhập từ PDF")&&has("Tạo bằng AI")&&nodes(TextArea.class).isEmpty(),"TASK008 exactly three entry choices without open editors");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 blank title blocked");title().setText(" Fixture quiz ");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 empty selection blocked");return null;});
+            await(()->has("+ Tạo bộ đề mới"));click("+ Tạo bộ đề mới");await(()->has("Tạo thủ công")&&!busy());
+            fx(()->{check(has("Nhập từ PDF")&&has("Tạo bằng AI")&&nodes(TextArea.class).isEmpty(),"TASK008 exactly three entry choices without open editors");button("Tạo thủ công").fire();button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 blank title blocked");title().setText(" Fixture quiz ");button("Tiếp tục").fire();check(!has("Lưu bộ đề"),"UX12 empty selection blocked");return null;});
             click("Tạo bằng AI");await(()->!busy()&&labels().contains("AI chưa khả dụng"));
             fx(()->{check(button("Tạo câu hỏi xem trước").isDisabled(),"TASK008 unaccepted Gemini disabled");return null;});
             click("Tạo thủ công");
-            fx(()->{check(nodes(RadioButton.class).size()==4,"UX08 default four");for(int i=0;i<6;i++)button("Thêm lựa chọn").fire();check(nodes(RadioButton.class).size()==10&&button("Thêm lựa chọn").isDisabled(),"ten bound");for(int i=0;i<8;i++)button("Xóa lựa chọn").fire();check(nodes(RadioButton.class).size()==2&&button("Xóa lựa chọn").isDisabled(),"two bound");button("Lưu câu hỏi (chờ duyệt)").fire();check(drafts.get()==0,"invalid manual blocked");field("Tên ngân hàng mới").setText("Fixture bank");button("Tạo ngân hàng").fire();return null;});
+            fx(()->{check(nodes(RadioButton.class).size()==4,"UX08 default four");for(int i=0;i<6;i++)button("Thêm lựa chọn").fire();check(nodes(RadioButton.class).size()==10&&button("Thêm lựa chọn").isDisabled(),"ten bound");for(int i=0;i<8;i++)removeOption().fire();check(nodes(RadioButton.class).size()==2&&removeOption().isDisabled(),"two bound");button("Lưu câu hỏi (chờ duyệt)").fire();check(drafts.get()==0,"invalid manual blocked");field("Tên ngân hàng mới").setText("Fixture bank");button("Tạo ngân hàng").fire();return null;});
             await(()->bankExists&&!busy());
             selectCatalog();
             rejectQuestion=true;
@@ -83,8 +83,8 @@ public final class QuizBuilderBehavior {
             fx(()->{check(title().getText().equals("Fixture quiz")&&labels().contains("Đã thêm 2"),"Existing quiz loads its exact approved history");button("Tiếp tục").fire();button("Xuống").fire();button("Lưu thay đổi").fire();return null;});
             await(()->updates.get()==1&&!busy()&&has("Về danh sách bộ đề"));
             check(posts.get()==2&&body.indexOf(NEW)<body.indexOf(OLD),"Quiz edit uses PUT on same ID, preserves reordered historical versions; no duplicate create");
-            click("Về danh sách bộ đề");await(()->!busy()&&has("+ Tạo bộ đề"));
-            click("+ Tạo bộ đề");await(()->!busy()&&has("Tạo thủ công"));click("Tạo thủ công");click("Từ ngân hàng");await(()->!busy()&&has("Lịch sử phiên bản"));
+            click("Về danh sách bộ đề");await(()->!busy()&&has("+ Tạo bộ đề mới"));
+            click("+ Tạo bộ đề mới");await(()->!busy()&&has("Tạo thủ công"));click("Tạo thủ công");click("Từ ngân hàng");await(()->!busy()&&has("Lịch sử phiên bản"));
             click("Lịch sử phiên bản");await(()->!busy()&&has("Thêm phiên bản 1"));click("Thêm phiên bản 1");await(()->!busy());
             click("Lịch sử phiên bản");await(()->!busy()&&has("Thêm phiên bản 2"));click("Thêm phiên bản 2");await(()->!busy());
             fx(()->{title().setText("Edited quiz");button("Tiếp tục").fire();button("Sửa").fire();nodes(TextArea.class).getFirst().setText("Edited version");button("Quay lại").fire();return null;});await(()->!busy());click("Tự soạn");
@@ -142,7 +142,7 @@ public final class QuizBuilderBehavior {
         java.nio.file.Files.writeString(file,"%PDF-transport-fixture-only");
         try{
             fx(()->{builder.close();FXMLLoader loader=new FXMLLoader(QuizBuilderBehavior.class.getResource("/fxml/quiz-builder.fxml"));root=loader.load();root.getStyleClass().add("theme-light");builder=loader.getController();stage.getScene().setRoot(root);builder.configure(api,()->{throw new AssertionError("Unexpected expiry");},assigned::set);return null;});
-            await(()->!busy()&&has("+ Tạo bộ đề"));click("+ Tạo bộ đề");await(()->!busy());
+            await(()->!busy()&&has("+ Tạo bộ đề mới"));click("+ Tạo bộ đề mới");await(()->!busy());click("Nhập từ PDF");
             fx(()->{title().setText("Imported PDF quiz");builder.importPdf(file,UUID.fromString(id(20)));return null;});
             await(()->!busy()&&has("Kiểm tra / sửa câu nguồn 1"));
             check(previews.get()==1&&drafts.get()==before,"PDF preview performs no question write");
@@ -150,10 +150,10 @@ public final class QuizBuilderBehavior {
             fx(()->{nodes(ComboBox.class).stream().filter(c->"Chương / chuyên đề *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();button("Áp dụng cho các câu chưa lưu").fire();return null;});
             click("Kiểm tra / sửa câu nguồn 2");
             fx(()->{check(nodes(RadioButton.class).stream().noneMatch(RadioButton::isSelected),"No fabricated PDF answer");nodes(ComboBox.class).stream().filter(c->"Ngân hàng lưu câu *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();button("Lưu câu hỏi (chờ duyệt)").fire();check(drafts.get()==before,"Missing answer prevents write");nodes(RadioButton.class).getFirst().fire();nodes(TextArea.class).getFirst().setText("Reviewed PDF source 2");
-                Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Tạo bằng AI").fire();check(nodes(TextArea.class).getFirst().getText().equals("Reviewed PDF source 2"),"Cancel source change retains pending PDF editor and provenance");
+                Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Quay lại phương thức").fire();check(nodes(TextArea.class).getFirst().getText().equals("Reviewed PDF source 2"),"Cancel source change retains pending PDF editor and provenance");
                 button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
             await(()->!busy()&&pdfWrites.get()==1);click("Kiểm tra / sửa câu nguồn 1");
-            fx(()->{nodes(RadioButton.class).getFirst().fire();nodes(TextArea.class).getFirst().setText("Reviewed PDF source 1");button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
+            fx(()->{nodes(ComboBox.class).stream().filter(c->"Ngân hàng lưu câu *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();nodes(RadioButton.class).getFirst().fire();nodes(TextArea.class).getFirst().setText("Reviewed PDF source 1");button("Lưu câu hỏi (chờ duyệt)").fire();return null;});
             await(()->!busy()&&pdfWrites.get()==2);click("Tiếp tục");
             fx(()->{check(button("Lưu bộ đề").isDisabled(),"Imported draft requires explicit approval");check(labels().indexOf("Reviewed PDF source 1")<labels().indexOf("Reviewed PDF source 2"),"Saving PDF source 2 before 1 preserves source order");return null;});
             captureAtBothSizes("pdf-review");
@@ -165,15 +165,21 @@ public final class QuizBuilderBehavior {
         ShellController[] shell=new ShellController[1];
         try{
             fx(()->{FXMLLoader loader=new FXMLLoader(QuizBuilderBehavior.class.getResource("/fxml/shell.fxml"));root=loader.load();shell[0]=loader.getController();stage.getScene().setRoot(root);stage.setWidth(1280);stage.setHeight(800);field("Email của bạn").setText("teacher@fixture.invalid");field("Mật khẩu").setText("fixture-only");button("Đăng nhập").fire();return null;});
-            await(()->labels().contains("Không gian giảng dạy"));
-            fx(()->{shell[0].navigate(Screen.BANK);return null;});await(()->!busy()&&has("Soạn / sửa / phân loại trong Tạo bộ đề"));
+            await(()->root.lookup("#overview-dashboard")!=null);
+            fx(()->{shell[0].navigate(Screen.BANK);return null;});await(()->!busy()&&has("Soạn / sửa trong Tạo bộ đề"));
             captureAtBothSizes("bank");
-            click("Chưa phân loại · 1 câu");click("Chưa phân loại · 1 câu");
-            fx(()->{check(has("Xem chi tiết")&&!has("Sửa")&&!has("Kiểm tra & duyệt"),"TASK008 legacy null classification remains reachable without mutation controls");field("Tìm câu hỏi").setText("absent");check(!has("Xem chi tiết"),"Browse search is scoped to current chapter");field("Tìm câu hỏi").clear();nodes(ToggleButton.class).stream().filter(b->b.getText().equals("Khó")).findFirst().orElseThrow().fire();check(!has("Xem chi tiết"),"Difficulty chip filters current chapter");nodes(ToggleButton.class).stream().filter(b->b.getText().equals("Tất cả độ khó")).findFirst().orElseThrow().fire();check(has("Xem chi tiết"),"Reset chip restores current chapter");return null;});
+            fx(()->{nodes(ToggleButton.class).stream().filter(b->b.getText().equals("Chưa phân loại")).findFirst().orElseThrow().fire();return null;});
+            fx(()->{
+                @SuppressWarnings("unchecked") ListView<com.quizai.common.api.ApiModels.Question> rows=(ListView<com.quizai.common.api.ApiModels.Question>)root.lookup("#bank-browse-results");
+                check(rows.getItems().size()==1&&!has("Sửa")&&!has("Kiểm tra & duyệt"),"TASK008 null classification remains reachable without mutation controls");
+                TextField search=(TextField)root.lookup("#bank-search");search.setText("absent");check(rows.getItems().isEmpty(),"Browse search intersects current filters");search.clear();
+                ((ToggleButton)root.lookup("#bank-difficulty-HARD")).fire();check(rows.getItems().isEmpty(),"Difficulty filters unclassified scope");
+                ((ToggleButton)root.lookup("#bank-difficulty-ALL")).fire();check(rows.getItems().size()==1,"All difficulty restores current scope");return null;
+            });
             captureAtBothSizes("bank-questions");
-            fx(()->{check(nodes(TextArea.class).isEmpty()&&nodes(RadioButton.class).isEmpty()&&!has("+ Thêm câu hỏi"),"TASK008 shell bank is browse-only with no mutation controls");button("Soạn / sửa / phân loại trong Tạo bộ đề").fire();return null;});
-            await(()->!busy()&&has("+ Tạo bộ đề"));captureAtBothSizes("quizzes");
-            click("+ Tạo bộ đề");await(()->!busy()&&has("Tạo thủ công"));click("Tạo thủ công");click("Từ ngân hàng");await(()->!busy());
+            fx(()->{check(nodes(TextArea.class).isEmpty()&&nodes(RadioButton.class).isEmpty()&&!has("+ Thêm câu hỏi"),"TASK008 shell bank is browse-only with no mutation controls");button("Soạn / sửa trong Tạo bộ đề").fire();return null;});
+            await(()->!busy()&&has("+ Tạo bộ đề mới"));captureAtBothSizes("quizzes");
+            click("+ Tạo bộ đề mới");await(()->!busy()&&has("Tạo thủ công"));click("Tạo thủ công");click("Từ ngân hàng");await(()->!busy());
             fx(()->{stage.setWidth(1280);stage.setHeight(800);return null;});
             await(()->stage.getScene().getWidth()>1200);
             fx(()->{title().setText("Unsaved shell fixture");snapshot("wizard-1280.png");stage.setWidth(1024);stage.setHeight(720);return null;});
@@ -196,7 +202,7 @@ public final class QuizBuilderBehavior {
     private static void captureAtBothSizes(String prefix)throws Exception{
         fx(()->{stage.setWidth(1280);stage.setHeight(800);return null;});await(()->stage.getScene().getWidth()>1200);
         fx(()->{snapshot(prefix+"-1280.png");stage.setWidth(1024);stage.setHeight(720);return null;});await(()->stage.getScene().getWidth()<1100);
-        fx(()->{snapshot(prefix+"-1024.png");Button main=button(prefix.startsWith("bank")?"Soạn / sửa / phân loại trong Tạo bộ đề":prefix.equals("pdf-review")?"Lưu bộ đề":"+ Tạo bộ đề");var b=main.localToScene(main.getBoundsInLocal());check(b.getMinX()>=0&&b.getMaxX()<=stage.getScene().getWidth()&&b.getMaxY()<=stage.getScene().getHeight(),"Primary action visible in small shell: "+prefix);return null;});
+        fx(()->{snapshot(prefix+"-1024.png");Button main=button(prefix.startsWith("bank")?"Soạn / sửa trong Tạo bộ đề":prefix.equals("pdf-review")?"Lưu bộ đề":"+ Tạo bộ đề mới");var b=main.localToScene(main.getBoundsInLocal());check(b.getMinX()>=0&&b.getMaxX()<=stage.getScene().getWidth()&&b.getMaxY()<=stage.getScene().getHeight(),"Primary action visible in small shell: "+prefix);return null;});
     }
     private static void selectCatalog() throws Exception {
         fx(()->{nodes(ComboBox.class).stream().filter(c->"Môn học *".equals(c.getPromptText())).findFirst().orElseThrow().getSelectionModel().selectFirst();return null;});
@@ -209,10 +215,11 @@ public final class QuizBuilderBehavior {
     private static String question(String version,int number,String status){return "{\"questionId\":\""+QUESTION+"\",\"versionId\":\""+version+"\",\"bankId\":\""+BANK+"\",\"versionNo\":"+number+",\"stem\":\"Fixture question\",\"difficulty\":\"MEDIUM\",\"approvalStatus\":\""+status+"\",\"origin\":\"MANUAL\",\"options\":[{\"id\":\""+OLD+"\",\"position\":1,\"text\":\"First\",\"correct\":true},{\"id\":\""+NEW+"\",\"position\":2,\"text\":\"Second\",\"correct\":false}]}";}
     private static <T>T fx(Callable<T> action)throws Exception{FutureTask<T> f=new FutureTask<>(action);Platform.runLater(f);return f.get(8,TimeUnit.SECONDS);}
     private static void await(BooleanSupplier condition)throws Exception{CompletableFuture<Void> done=new CompletableFuture<>();long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);fx(()->{new AnimationTimer(){public void handle(long n){try{if(condition.getAsBoolean()){stop();done.complete(null);}else if(System.nanoTime()>end){stop();done.completeExceptionally(new AssertionError("Timeout: "+labels()));}}catch(Throwable e){stop();done.completeExceptionally(e);}}}.start();return null;});done.get(9,TimeUnit.SECONDS);}
-    private static void click(String name)throws Exception{fx(()->{Button b=button(name);check(!b.isDisabled(),"Disabled: "+name);b.fire();return null;});}
+    private static void click(String name)throws Exception{fx(()->{if(List.of("Tạo thủ công","Nhập từ PDF","Tạo bằng AI").contains(name)&&!has(name)){if(name.equals("Tạo thủ công")&&root.lookup("#quiz-manual-grid")!=null)return null;button("Quay lại phương thức").fire();}Button b=button(name);check(!b.isDisabled(),"Disabled: "+name);b.fire();return null;});}
     private static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private static boolean busy(){return nodes(ProgressIndicator.class).stream().anyMatch(Node::isVisible);}
     private static boolean has(String s){return nodes(Button.class).stream().anyMatch(b->s.equals(b.getText()));}
+    private static Button removeOption(){return nodes(Button.class).stream().filter(b->"quiz-remove-option".equals(b.getId())).findFirst().orElseThrow();}
     private static Button button(String s){return nodes(Button.class).stream().filter(b->s.equals(b.getText())).findFirst().orElseThrow(()->new AssertionError("Missing: "+s));}
     private static Button byId(String id){return nodes(Button.class).stream().filter(b->id.equals(b.getId())).findFirst().orElseThrow();}
     private static TextField title(){return field("Tên bộ đề");}

@@ -13,5 +13,14 @@ public record BankBrowseModel(List<Question> all) {
             .filter(q->difficulty.isEmpty()||difficulty.equals(q.difficulty()))
             .filter(q->q.stem().toLowerCase(Locale.ROOT).contains(query)).toList();
     }
+    /** Null IDs mean no filter; unclassified remains explicit. */
+    public List<Question> filtered(UUID subject,UUID topic,boolean unclassified,String difficulty,String search,List<com.quizai.common.api.ApiModels.CatalogItem> catalog) {
+        String query=search.strip().toLowerCase(Locale.ROOT);
+        Map<UUID,String> names=new HashMap<>();catalog.forEach(c->names.put(c.id(),c.name().toLowerCase(Locale.ROOT)));
+        return all.stream().filter(q->!unclassified||q.subjectId()==null||q.topicId()==null)
+            .filter(q->subject==null||subject.equals(q.subjectId())).filter(q->topic==null||topic.equals(q.topicId()))
+            .filter(q->difficulty.isEmpty()||difficulty.equals(q.difficulty()))
+            .filter(q->query.isEmpty()||q.stem().toLowerCase(Locale.ROOT).contains(query)||names.getOrDefault(q.subjectId(),"").contains(query)||names.getOrDefault(q.topicId(),"").contains(query)).toList();
+    }
     public static String difficulty(String value) { return switch(value){case "EASY"->"Dễ";case "HARD"->"Khó";default->"Trung bình";}; }
 }

@@ -1,0 +1,2 @@
+# TASK009C — Operate surface plan
+V1 is binding. Reuse TeacherWorkspaceController local form controls and exact publish/reconciliation handlers. Separate choice/setup/full review using managed step containers, persistent controls and footer. DatePicker/hour editors synchronize existing time validation. List search/status/class filters and honest derived deadline labels. Native fixture screenshots in shell at three Stage sizes, before/after separate. No TASK009B/backend/database edits.

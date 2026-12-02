@@ -1,6 +1,68 @@
 # QuizAI Desktop V2 — current checkpoint
 
-Updated: 2026-11-30. Development checkpoint, not a completed product.
+Updated: 2026-12-02. Development checkpoint, not a completed product.
+
+## TASK-009F — overview dashboard checkpoint (2026-12-02)
+
+Native teacher Overview now follows the owner-supplied hero/KPI/chart/task composition under Question Bank V1. Dedicated workspace/model/components, scoped overview.css and authored Canvas artwork provide four truthful KPI, assignment-status/difficulty charts, actionable queue, deadline-ordered assignments, selected results/practice and six navigation shortcuts. Four independent catalog GETs; selected aggregate GETs only. Time-derived status uses session-local HTTP Date with monotonic elapsed time and stale/expiry fallback, not device wall-clock or exam authority. No unsupported history/trends/growth or fake quiz drafts.
+
+**FUNCTIONAL REGRESSION: PASS** —8 Admin tasks plus common check, full run exit0/2m10s;14 Admin+33 Common JUnit,7/7 FXML smoke. New native behavior verifies4+2 read budget, scope/refresh/stale response, exact analytics context/retry, idle closing boundary/no GET, no-data/no-quizzes, partial errors and logout cleanup. Initial old landing locator failure and one Windows native teardown crash are recorded; final full rerun PASS, no disabled assertions.
+
+**VISUAL SELF-REVIEW:89/100**, after opening BEFORE/AFTER native shell images at1024×720,1280×800,1920×1080 and fixing critical layout drift. Below internal90 target: flat illustration and desktop density remain less refined than comp. **OWNER VISUAL APPROVAL: PENDING**. REAL DEV GUI/REAL TEST DB NOT VERIFIED; Gemini NOT RUN. Historical three CRLF checksum failures unchanged, no backend/full-suite PASS claim.
+
+[Implementation and limitations](task009f-overview-dashboard/IMPLEMENTATION_RESULTS.md), [visual comparison](task009f-overview-dashboard/VISUAL_REVIEW.md), [screenshots](task009f-overview-dashboard/SCREENSHOTS.md), [REST mapping/plan](task009f-overview-dashboard/REST_MAPPING_AND_PLAN.md). No backend/schema/contract/migrations changes, no reset/stash/commit/push; stop for owner review.
+
+## TASK-009D/E — teacher results and learning analytics checkpoint (2026-12-02)
+
+Two real JavaFX dashboards now replace the legacy RESULTS/SUMMARY views, using opt-in Question Bank V1 styling and the requested visualization palette. Results has owner-scoped class/assignment filters, four KPIs, exclusive best-score histogram, graded/ungraded donut, virtualized searchable/sortable grade table, full attempt-history drawer and independent score/answer publication dialog. Learning has actual completed-practice aggregates, weighted accuracy, correct/remainder and participation donuts, switchable horizontal activity bars and sortable detail table. No private student data is requested.
+
+**FUNCTIONAL REGRESSION: PASS — six required Admin tasks plus the new analyticsDashboardBehaviorTest**, full run exit0/1m29s,10 JUnit and7/7 native FXML smoke. Final dashboard-only build/check/analytics rerun PASS20s after polish and release reconciliation guard (details in both reports). Native HTTP fixture screenshots with shell/sidebar at Stage1024×720,1280×800,1920×1080 are stored as BEFORE/AFTER and have been opened for visual review. Functional PASS and visual review remain separate; **OWNER VISUAL APPROVAL: PENDING**. REAL DEV GUI / REAL TEST DB NOT VERIFIED; Gemini NOT RUN. Three historical server checksum CRLF failures remain separate and unchanged.
+
+**Contract limitation:** actual study-summary includes completed sessions in qualifying membership intervals for current members, rather than exclusively the newest membership episode. JavaFX accurately states that scope; no backend or membership change was made. Latest-episode-only acceptance remains unsupported by the present aggregate contract. No fabricated metrics/trends, backend/database/API/migration changes, reset/stash, commit/push or next task.
+
+Evidence: [Results report and images](task009d-results/IMPLEMENTATION_RESULTS.md), [Learning analytics report and images](task009e-learning-analytics/IMPLEMENTATION_RESULTS.md). Owner provisionally accepted009C before this task; historical entries below retain the status recorded at their original handoff.
+
+## TASK-009C-FIX — question selection checkpoint (2026-12-02)
+
+Owner provisionally accepted009C and requested selection UX fixes. Two source cards now precede separate quiz/bank browsers, with V1 circle stepper. Assignment-only bank selection enforces one subject, retains chapters/search/difficulty/order across steps, has virtualized results and selected summary, bulk/remove/reorder/full preview and confirmed subject change. Existing quizzes and Quiz Builder retain multiple-subject support, verified by native fixture creation and PUBLISHED ACK.
+
+**FUNCTIONAL REGRESSION: PASS —6/6 Admin tasks on final source,1m13s,5 JUnit/7 FXML smoke and native behavior.** Native shell images at1024×720/1280×800/1920×1080 have been opened and reviewed; visual review remains separate. Final command/evidence in [selection FIX report](task009c-assignment/QUESTION_SELECTION_FIX_RESULTS.md). OWNER VISUAL APPROVAL: PENDING. DEV/TEST PostgreSQL runtime not verified; Gemini not run. Prior009A/B/C source/evidence retained; no backend/migrations/checksum changes, reset/stash, commit/push or next task.
+
+## TASK-009C — assignment workspace checkpoint (2026-12-02)
+
+Native JavaFX assignment management and three-step choice/setup/full-review workflow implemented with opt-in Design System V1. Search/status/class filters, honest deadline-derived counts, empty/loading/error/no-result, DatePicker/hour inputs, live summary, full MCQ preview and fixed footer are in place. Existing create/publish ACK, exact version/order, recipient and ambiguous-write/reconciliation guards remain. TASK-009B is provisionally accepted at medium visual quality by the owner; its source UI was not redesigned in TASK-009C.
+
+**FUNCTIONAL REGRESSION: PASS**, six requested Admin tasks on final application source (exit0,54s;2 JUnit,7/7 FXML smoke plus native behavior). Native fixture AFTER images include shell/sidebar at1024×720,1280×800,1920×1080; BEFORE retained separately. **VISUAL REVIEW: performed; OWNER VISUAL APPROVAL: PENDING**. REAL DEV GUI / REAL TEST DB not verified; REAL GEMINI not run. Three historical checksum CRLF failures remain recorded separately; no backend/full-suite PASS claim. No reset/stash/revert, migrations/checksum changes, commit/push or next task. [Implementation, limits and screenshot index](task009c-assignment/IMPLEMENTATION_RESULTS.md).
+
+Historical checkpoints below retain their original acceptance status; this section is current for assignment workspace.
+
+## TASK-009B-FIX — current visual checkpoint
+
+Owner rejected the initial TASK009B render. Actual JavaFX source has now been corrected for card geometry, header/list columns, control skins, manual hierarchy, contextual dialogs and fixed classification/footer. Six Admin tasks PASS in final run; native AFTER images include shell/sidebar at1024×720,1280×800,1920×1080. Functional regression PASS is separate from visual review; **OWNER VISUAL APPROVAL: PENDING**. Real DEV/TEST/Gemini remain unaccepted. Historical checksum issues unchanged. [Visual fix report, BEFORE and AFTER](task009b-quiz-builder/VISUAL_FIX_RESULTS.md). Stop for owner inspection; no commit/push or next task.
+
+## TASK-009B implementation — 2026-12-02
+
+Native list/search/name-sort, separate three-method choice and responsive manual editor now use Design System V1. Catalog/answer/bank/review/version/order/write guards preserved; exact bank→editor route regression PASS. All six requested Admin build/check/smoke/behavior tasks PASS on Java21; native screenshots at1024×720/1280×800/1920×1080. HTTP fixture evidence only; REAL_DEV_GUI/REAL_TEST_DB/REAL_GEMINI not accepted in this session. Three historical CRLF checksum failures not changed or rerun. No draft-quiz button or fabricated timestamps. No commit/push; stop for owner acceptance. [Results and screenshot index](task009b-quiz-builder/IMPLEMENTATION_RESULTS.md).
+
+## TASK-009A final polish — 2026-12-02
+
+QUESTION BANK — OWNER APPROVED DESIGN REFERENCE V1.
+
+| Hạng mục | Trạng thái |
+|---|---|
+| OWNER VISUAL APPROVAL | PASS — chủ dự án duyệt List1280×800, Detail1280×800, List1024×720, Large-data1920×1080 |
+| FINAL POLISH | PASS — giữ nguyên bố cục/palette; bổ sung pressed states, CSS component contracts, scrollbar states; loading trung tính và error riêng |
+| NATIVE FIXTURE TEST | PASS — cả năm task Admin yêu cầu, Java21; native Stage ở1024×720,1280×800,1920×1080 |
+| REAL DEV GUI | Chưa nghiệm thu; chưa có cấu hình DEV runtime trong phiên này |
+| REAL TEST DB | Chưa nghiệm thu; chưa có cấu hình TEST runtime trong phiên này |
+
+Lệnh chạy: `gradlew.bat :quizai-admin:build :quizai-admin:check :quizai-admin:javafxSmokeTest :quizai-admin:bankBrowseBehaviorTest :quizai-admin:guiBehaviorTest --console=plain`, JDK21.0.13. Exit0, BUILD SUCCESSFUL. Hai unit tests PASS; smoke7/7 FXML; bank native fixture gồm62 môn/1004 câu, filters/search/chips/history/exact-version navigation/loading/empty/503/retry/Tab/Enter/Escape; hồi quy TASK008 gồm PDF và guards PASS. Không chạy backend hoặc các test không liên quan trong phiên polish.
+
+Ba lỗi checksum CRLF cũ vẫn được ghi nhận riêng theo lần chạy trước: FullSchemaSourceContractTest, P2ASourceContractTest, LocalDatabaseDeploymentTest. Không chạy lại toàn build/server suite, không đổi expected checksum, archive hoặc migrations. Không suy diễn full build PASS từ Admin PASS.
+
+Design System V1 tiếp tục opt-in `.qa-design`; button hierarchy, input/search, selectable button, chip, badge, panel/list/detail/dialog/toast, typography/spacing/states được ghi trong DESIGN.md. Popup toast là hợp đồng CSS tái sử dụng, chưa thay Toast ở màn khác. Không đổi backend/API/DB/nghiệp vụ, không Gemini/reset/commit/push. Không triển khai trang Tạo bộ đề ở phiên này.
+
+Các checkpoint dưới đây là lịch sử; phần TASK-009A ở trên là trạng thái hiện hành cho Ngân hàng câu hỏi.
 
 ## TASK-008 implementation checkpoint
 

@@ -19,6 +19,8 @@ public final class ShellController {
     private final QuizApiClient api=QuizApiClient.configured("TEACHER");
     private Object current;
     private UUID assignmentQuizId;
+    private UUID overviewClassId,overviewAssignmentId;
+    private com.quizai.common.api.ApiModels.Question bankQuestion;
     private Screen currentScreen;
     public boolean confirmLeave(){
         if(current instanceof QuizBuilderController builder)return builder.confirmLeave();
@@ -41,19 +43,21 @@ public final class ShellController {
         if(api.currentUser()==null){showAuth();return;}closeView();
         try{
             ViewLoader.LoadedView view=ViewLoader.load(screen==Screen.QUIZZES?"/fxml/quiz-builder.fxml":screen==Screen.BANK?"/fxml/bank-browse.fxml":screen==Screen.CLASSES?"/fxml/class-management.fxml":"/fxml/workspace.fxml");current=view.controller();
-            if(current instanceof QuizBuilderController builder)builder.configure(api,this::showAuth,id->{assignmentQuizId=id;navigate(Screen.ASSIGN);});
+            if(current instanceof QuizBuilderController builder)builder.configure(api,this::showAuth,id->{assignmentQuizId=id;navigate(Screen.ASSIGN);},bankQuestion);
             else if(current instanceof QuestionBankController bank)bank.configure(api,this::showAuth);
-            else if(current instanceof BankBrowseController bank)bank.configure(api,this::showAuth,()->navigate(Screen.QUIZZES));
+            else if(current instanceof BankBrowseController bank)bank.configure(api,this::showAuth,q->{bankQuestion=q;navigate(Screen.QUIZZES);bankQuestion=null;});
             else if(current instanceof ClassManagementController classes)classes.configure(api,this::showAuth);
             else {
                 TeacherWorkspaceController teacher=(TeacherWorkspaceController)current;
                 teacher.setAssignmentQuizId(assignmentQuizId);
+                teacher.setAnalyticsContext(overviewClassId,overviewAssignmentId);overviewClassId=null;overviewAssignmentId=null;
+                teacher.setOverviewNavigation((destination,classId,assignmentId)->{overviewClassId=classId;overviewAssignmentId=assignmentId;navigate(destination);});
                 teacher.configure(api,this::showAuth,screen,this::navigate);
                 assignmentQuizId=null;
             }
             currentScreen=screen;
             contentHost.getChildren().setAll(view.root());sidebarController.select(screen);sidebarController.setSignedIn(true);
-            pageTitle.setText(screen.title());sessionLabel.setText(api.currentUser().email());logoutButton.setVisible(true);logoutButton.setManaged(true);
+            pageTitle.setText((screen==Screen.OVERVIEW||screen==Screen.BANK||screen==Screen.ASSIGN||screen==Screen.RESULTS||screen==Screen.SUMMARY)?"Giảng dạy":screen.title());sessionLabel.setText(api.currentUser().email());logoutButton.setVisible(true);logoutButton.setManaged(true);
         }catch(IOException error){throw new IllegalStateException("Cannot load destination: "+screen,error);}
     }
     @FXML private void logout(){if(confirmLeave()){api.logout();showAuth();}}

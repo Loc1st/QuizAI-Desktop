@@ -50,6 +50,17 @@ class QuizApiClientTest {
 
     @AfterEach void stop() { server.stop(0); }
 
+    @Test void serverDateIsReadOnlyAndScopedToAuthenticatedSession() {
+        assertTrue(api.estimatedServerTime().isEmpty());
+        api.login("learner@example.com", "password").join();
+        assertTrue(api.estimatedServerTime().isEmpty());
+        api.listClasses().join();
+        var estimate=api.estimatedServerTime().orElseThrow();
+        assertTrue(Duration.between(estimate,java.time.Instant.now()).abs().toSeconds()<5);
+        api.logout().join();
+        assertTrue(api.estimatedServerTime().isEmpty());
+    }
+
     @Test void registrationAndLoginUseJsonAndLogoutRevokesToken() {
         api.register("learner@example.com", "a\"secure\\password").join();
         assertTrue(requestBody.get().contains("\"role\":\"STUDENT\""));
