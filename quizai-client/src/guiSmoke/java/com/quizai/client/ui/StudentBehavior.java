@@ -81,9 +81,13 @@ public final class StudentBehavior {
         System.out.println("PASS initial study read failure/retry without leaving screen");
     }
 
+    private static java.util.List<Button> dialogButtons(Node n){java.util.List<Button> result=new java.util.ArrayList<>();if(n instanceof Button b)result.add(b);if(n instanceof Parent p)for(Node child:p.getChildrenUnmodifiable())result.addAll(dialogButtons(child));return result;}
+    private static void confirmAction(String main,String confirm)throws Exception {
+        fx(()->{Platform.runLater(()->{var pane=javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).map(w->w.getScene().getRoot()).filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElseThrow();dialogButtons(pane).stream().filter(b->b.getText().equals(confirm)).findFirst().orElseThrow().fire();});nodes(Button.class).stream().filter(b->b.getText().equals(main)).findFirst().orElseThrow().fire();return null;});
+    }
     private static void failedPracticeSaveRestoresConfirmedSelection(QuizApiClient api) throws Exception {
         mode="practice";saves.set(0);showStudy(api);
-        click("Bắt đầu luyện tập");await(()->!nodes(RadioButton.class).isEmpty(),"practice question");
+        confirmAction("Luyện tập ngay","Bắt đầu luyện tập");await(()->!nodes(RadioButton.class).isEmpty(),"practice question");
         fx(()->{nodes(RadioButton.class).get(1).fire();return null;});
         await(()->saves.get()==1&&!progress(),"failed practice save response");
         check(fx(()->nodes(RadioButton.class).get(0).isSelected()),"Failed practice save must restore the server-confirmed option");
@@ -98,12 +102,12 @@ public final class StudentBehavior {
     }
 
     private static void completedPracticeHasServerScoreAndHistory(QuizApiClient api) throws Exception {
-        click("Hoàn thành luyện tập");await(()->labelText().contains("COMPLETED"),"completed practice");
+        confirmAction("Hoàn thành luyện tập","Hoàn thành");await(()->view.lookup("#practice-result-score")!=null,"completed practice");
         check(fx(()->nodes(RadioButton.class).stream().allMatch(Node::isDisabled)),"Completed practice answers must be read only");
         check(fx(()->labelText().contains("1 / 1")),"Completed practice score must come from response");
         snapshot("practice-completed");
-        click("Về bộ đề");await(()->labelText().contains("Lịch sử luyện tập"),"history refresh");
-        click("Mở lượt luyện tập");await(()->labelText().contains("COMPLETED"),"history reopen");
+        click("Về Dashboard");await(()->view.lookup("#practice-history")!=null,"history refresh");
+        click("Xem kết quả");await(()->view.lookup("#practice-result-score")!=null,"history reopen");
         System.out.println("PASS practice complete/server score/history reopen");
     }
 
@@ -158,7 +162,7 @@ public final class StudentBehavior {
         mode="history";AtomicBoolean blocked=new AtomicBoolean();showExam(api,blocked);
         click("Lịch sử / kết quả");await(()->nodes(Button.class).stream().anyMatch(b->b.getText().startsWith("Lượt 1")),"terminal history");
         fx(()->{nodes(Button.class).stream().filter(b->b.getText().startsWith("Lượt 1")).findFirst().orElseThrow().fire();return null;});
-        await(()->labelText().contains("SUBMITTED"),"terminal attempt");
+        await(()->labelText().contains("Đã nộp bài"),"terminal attempt");
         check(blocked.get(),"Opening a completed attempt must keep AI blocked when another assignment has an active attempt");
         System.out.println("PASS terminal history preserves AI block for another active assignment");
     }
@@ -173,8 +177,8 @@ public final class StudentBehavior {
     }
 
     private static void showStudy(QuizApiClient api) throws Exception {
-        fx(()->{open("/fxml/study.fxml");((StudyController)controller).configure(api,()->{throw new AssertionError("Unexpected session expiry");},Screen.PRACTICE);return null;});
-        await(()->!progress()&&nodes(Button.class).stream().anyMatch(b->b.getText().equals("Bắt đầu luyện tập")),"private quiz list");
+        fx(()->{open("/fxml/study.fxml");((StudyController)controller).configure(api,()->{throw new AssertionError("Unexpected session expiry");},Screen.QUIZZES);return null;});
+        await(()->!progress()&&nodes(Button.class).stream().anyMatch(b->b.getText().equals("Luyện tập ngay")),"private quiz list");
     }
     private static void showExam(QuizApiClient api,AtomicBoolean blocked) throws Exception {
         fx(()->{open("/fxml/exams.fxml");((ExamController)controller).configure(api,()->{throw new AssertionError("Unexpected session expiry");},blocked::set);return null;});
@@ -191,7 +195,7 @@ public final class StudentBehavior {
     private static void click(String text) throws Exception {fx(()->{Button value=button(text);check(!value.isDisabled(),"Button disabled: "+text);value.fire();return null;});}
     private static Button button(String text){return nodes(Button.class).stream().filter(b->b.getText().equals(text)).findFirst().orElseThrow(()->new AssertionError("Missing button: "+text));}
     private static String labelText(){return nodes(Label.class).stream().map(Label::getText).reduce("",(a,b)->a+"\n"+b);}
-    private static boolean progress(){return nodes(ProgressIndicator.class).stream().anyMatch(Node::isVisible);}
+    private static boolean progress(){return nodes(ProgressIndicator.class).stream().filter(n->!(n instanceof ProgressBar)).anyMatch(Node::isVisible);}
     private static <T extends Node> List<T> nodes(Class<T> type){List<T> found=new ArrayList<>();walk(view,type,found);return found;}
     private static <T extends Node> void walk(Node node,Class<T> type,List<T> found){if(type.isInstance(node))found.add(type.cast(node));if(node instanceof Parent parent)for(Node child:parent.getChildrenUnmodifiable())walk(child,type,found);}
     private static <T> T fx(Callable<T> action) throws Exception {if(Platform.isFxApplicationThread())return action.call();FutureTask<T> task=new FutureTask<>(action);Platform.runLater(task);return task.get(5,TimeUnit.SECONDS);}

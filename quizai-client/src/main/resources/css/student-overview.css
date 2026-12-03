@@ -1,0 +1,21 @@
+/* Overview only. The established Student workspaces keep their own styles. */
+.student-overview .ss-body-wrap { -fx-padding:24; -fx-spacing:16; }
+.student-overview .ov-hero { -fx-background-color:linear-gradient(to right,#EDE7FF,#E6F2FF); -fx-background-radius:14; -fx-padding:22 24; }
+.student-overview .ov-hero-title { -fx-text-fill:#291652; -fx-font-size:30px; -fx-font-weight:bold; }
+.student-overview .ov-hero-copy { -fx-text-fill:#51416F; -fx-font-size:14px; -fx-line-spacing:3px; }
+.student-overview .ov-kpi { -fx-padding:14 16; -fx-background-color:white; -fx-border-color:#E2E0EB; -fx-background-radius:12; -fx-border-radius:12; -fx-alignment:top-left; }
+.student-overview .ov-kpi:hover { -fx-background-color:#F0EBFF; -fx-border-color:#C9BAF4; }
+.student-overview .ov-kpi:focused { -fx-border-color:#7047EB; }
+.student-overview .ov-kpi-body { -fx-padding:14 16; -fx-min-width:0; }
+.student-overview .ov-kpi .ss-muted { -fx-font-size:13px; -fx-font-weight:normal; }
+.student-overview .ov-kpi .ss-note { -fx-font-weight:normal; }
+.student-overview .ov-kpi .ss-kpi-value { -fx-font-size:30px; -fx-font-weight:bold; }
+.student-overview .ov-link { -fx-font-size:12px; -fx-padding:6 9; -fx-min-height:32; }
+.student-overview .ov-data-row { -fx-padding:6 0; }
+.student-overview .ov-score-summary { -fx-font-size:16px; -fx-font-weight:bold; -fx-text-fill:#5930C9; }
+.student-overview .ov-shortcut { -fx-min-height:58; -fx-alignment:center-left; -fx-graphic-text-gap:12; }
+.student-overview .ov-file { -fx-padding:8; -fx-background-radius:8; -fx-font-size:20px; -fx-font-weight:bold; -fx-min-width:50; -fx-alignment:center; }
+.student-overview .chart { -fx-padding:0; }
+.student-overview .chart-bar { -fx-background-insets:0; -fx-background-radius:4 4 0 0; }
+
+.student-overview .ov-kpi .ss-kpi-empty { -fx-font-size:18px; }

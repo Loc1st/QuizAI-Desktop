@@ -1,6 +1,54 @@
 # QuizAI Desktop V2 — current checkpoint
 
-Updated: 2026-12-02. Development checkpoint, not a completed product.
+Updated: 2026-12-03. Development checkpoint, not a completed product.
+
+## TASK-010H — Student Shell / Overview handoff (2026-12-03)
+
+Student now has a grouped eight-destination248/72px Sidebar with real account/single logout, compact breadcrumb Shell and a dedicated real Overview (no ExamController/DemoData landing). Hero/KPI/action/chart/result/document regions use five independent owner-scoped GETs. Typed routes resume exact practice/attempt IDs and select document/private-results context through existing guards. Collapse retains current workspace, input, timer, pending answer and revision state. A–G content/Teacher Admin remain preserved.
+
+Final eight-task Student command **PASS, exit0,2m4s**, log `build/task010h-verified.log`: build/check/smoke/guiBehavior/privateStudyBehavior/aiLearningStudioBehavior/studentExperienceBehavior/studentOverviewBehavior. All5 native behavior runners executed;7/7 FXML windows rendered;22 valid JUnit results with zero failures/errors/skips (unchanged unit inputs reused). Old strict fixtures now include the exact new Overview GET joined-classes read; two landing locators updated, all AI/no-start/cleanup business assertions retained. Development failures and exact corrections are recorded in the report.
+
+**VISUAL SELF-REVIEW:90/100. INDEPENDENT REVIEW:recommend acceptance,91/100 at reviewed H scope. OWNER VISUAL APPROVAL:PENDING.** Three BEFORE/38 AFTER native PNGs include expanded/collapsed Overview and states at actual1024×720,1280×800,1920×1080 plus all8 destinations in both modes at1280. Captures were opened directly; KPI clipping/cached height, technical copy and short Sidebar spacing were corrected. Native tests pin KPI containment/16px gap and exact no-REST collapse behavior.
+
+**NATIVE HTTP FIXTURE:PASS. REAL DEV GUI/REAL TEST DB:NOT VERIFIED. GEMINI REAL RUNTIME:NOT RUN.** No backend/API/DB/schema/migration/scoring/release/membership/HMAC changes, secret/backup access, DB reset, commit/push/reset/stash or TASK-011 work. Historical server-only three CRLF checksum failures unchanged/not rerun. Stop for owner acceptance; prior entries below are historical checkpoints.
+
+[Implementation](task010h-student-overview-sidebar/IMPLEMENTATION_RESULTS.md) · [Mapping](task010h-student-overview-sidebar/REST_MAPPING_AND_PLAN.md) · [Screenshots](task010h-student-overview-sidebar/SCREENSHOTS.md) · [Review](task010h-student-overview-sidebar/VISUAL_REVIEW.md) · [Resume progress](task010h-student-overview-sidebar/PROGRESS.md).
+
+## TASK-010E/F/G — Student exam, class and results handoff (2026-12-03)
+
+EXAMS now has its own assignment dashboard, explicit pre-start confirmation, one-question player, server-based countdown, answer navigator/ACK states and fixed submit footer. The existing engine/request IDs/revisions are retained. CLASSES now has a real membership library, contextual join/leave and unknown-write readback. RESULTS is a separate workspace with independent official released-score and private weighted-study tabs; typed routes preserve assignment/class/session identity. OVERVIEW is not redesigned; TASK-009/010A–D work remains preserved.
+
+Final seven-task Student regression **PASS, exit0,1m44s**, log `build/task010efg-verified.log`: build/check/smoke/guiBehavior/privateStudyBehavior/aiLearningStudioBehavior/studentExperienceBehavior. 6/6 FXML rendered,16 valid JUnit results with zero failures/errors/skips; all four native behavior runners executed. Final source cleanup also included owned discard-dialog teardown on auth expiry. Existing server-only three CRLF checksum failures unchanged/not rerun; no whole-repository PASS claim.
+
+**VISUAL SELF-REVIEW:90/100. INDEPENDENT REVIEW:ship,90/100 at reviewed source/capture scope. OWNER VISUAL APPROVAL:PENDING.** 9 BEFORE /62 AFTER PNGs include full shell at asserted1024×720,1280×800,1920×1080. Corrected narrow actions/table labels, integer chart axes/contrast and async history dialog were opened and reviewed. The cleanup-only last edit is outside the independent visual verdict, but included in the final regression.
+
+**NATIVE HTTP FIXTURE:PASS. REAL DEV GUI / REAL TEST DB:NOT VERIFIED. GEMINI REAL RUNTIME:NOT RUN.** No DB/API/backend/Teacher redesign, secrets/backup access, migration/checksum change, DB reset or Git commit/push/reset/stash. Stop for owner acceptance; do not begin Student Overview.
+
+[Exam report](task010e-assigned-exams/IMPLEMENTATION_RESULTS.md) · [Class report](task010f-student-classes/IMPLEMENTATION_RESULTS.md) · [Results report](task010g-student-analytics/IMPLEMENTATION_RESULTS.md) · [Resume checkpoint](task010efg-progress.md).
+
+## TASK-010C/D — Document Studio and AI Tutor handoff (2026-12-03)
+
+Native Documents now has a metadata library, compact truthful KPI, import/paste dialogs and READY-source AI generator. Tutor has PDF-ready source/history, separate USER/ASSISTANT bubbles, independent message scroll and fixed composer, plus explicit completed-practice question context. Typed routes preserve documentId/quizId without automatic conversation or practice creation. Scoped V1 styling, server ACK/unknown-write reconciliation, stale-response isolation and owned-dialog cleanup are implemented. TASK-009/010A/B source and existing exam policies are preserved.
+
+Resume verified the last fixture-file helper change first: aiLearningStudioBehaviorTest PASS51s/exit0. Final six-task Client regression (build,check,javafxSmokeTest,guiBehaviorTest,aiLearningStudioBehaviorTest,privateStudyBehaviorTest) **PASS1m7s/exit0**. Ten valid JUnit results have zero failures/errors/skips;5/5 native FXML windows and all native behavior tasks pass. Added native Enter dispatch retains the send/ACK assertions. Logs and precise commands are in the reports. No tests/assertions disabled.
+
+**VISUAL REVIEW: performed; self-review90/100. OWNER VISUAL APPROVAL:PENDING.** Documents has3 BEFORE/28 AFTER images; Tutor3 BEFORE/27 AFTER. Actual Stage1024×720,1280×800,1920×1080 is asserted. Existing full-shell images were opened; only three generator captures needed a focused scroll correction during handoff. The prior independent review agent hit its usage limit before final verdict; self-review is explicitly distinguished from independent/owner approval.
+
+**NATIVE HTTP FIXTURE:PASS. REAL DEV GUI/REAL TEST DB:NOT VERIFIED. GEMINI REAL RUNTIME:NOT RUN.** Frontend fixture upload is not server extraction acceptance. Existing bounded catalogs/history, lack of idempotency/streaming/structured availability and generic409/503 responses remain limits. Historical three server CRLF checksum failures are unchanged and not rerun. No backend/API/schema/migration/Teacher redesign, secrets or backup access, DB reset, commit/push/reset/stash or TASK-010E work.
+
+[Documents implementation](task010c-learning-documents/IMPLEMENTATION_RESULTS.md) · [Documents mapping](task010c-learning-documents/REST_MAPPING_AND_PLAN.md) · [Documents images/review](task010c-learning-documents/VISUAL_REVIEW.md) · [Tutor implementation](task010d-ai-tutor/IMPLEMENTATION_RESULTS.md) · [Tutor mapping](task010d-ai-tutor/REST_MAPPING_AND_PLAN.md) · [Tutor images/review](task010d-ai-tutor/VISUAL_REVIEW.md). Stop for owner inspection; prior entries below retain their historical status.
+
+## TASK-010A/B — Student practice and private library checkpoint (2026-12-02)
+
+PRACTICE now has a dedicated progress/continuation/history dashboard; QUIZZES is a separate searchable/filterable/sortable grid/list library. Scoped V1 Student components provide a native artwork hero, truthful50-entry-history KPI,7-day completion chart, correct/remainder donut, bounded100-quiz library and virtualized history. The one-question player preserves server-confirmed answers, supports arbitrary snapshot options, stable responsive navigation and a fixed action footer. Results are completed-only/read-only with canonical aggregates, exact wrong/skipped projection and explicit PRACTICE_SESSION AI explanation/recovery. DOCUMENTS/TUTOR creation flows and ExamController remain intact.
+
+**FUNCTIONAL REGRESSION: PASS** — final Java21 command ran Client build/check/javafxSmokeTest/guiBehaviorTest/privateStudyBehaviorTest, exit0/32s;6 JUnit tests,5/5 native FXML windows, retained assigned-exam scenarios and new full-shell HTTP fixture behavior. Coverage includes exact GET continuation, multiple sessions, double-start guard, ACK/unknown/mismatched answer responses, completion reconciliation, immutable review, AI stale-question recovery/context,100/50 limits, Enter navigation, known-active exam study-route blocking/selected state, stale reads and logout. No assertions disabled. Development failures and fixes are recorded in the reports.
+
+**VISUAL SELF-REVIEW:90/100; OWNER VISUAL APPROVAL:PENDING.** Native BEFORE/AFTER at Stage1024×720,1280×800,1920×1080 include the complete shell/sidebar and were opened for inspection. Empty CTA, oversized result summary and navigator reparenting defects were corrected before handoff. Native fixture PASS is separate from real runtime acceptance: **REAL DEV GUI/REAL TEST DB NOT VERIFIED; REAL GEMINI NOT RUN.** The historical3 server CRLF checksum failures remain unchanged and were not rerun; no backend/full-suite PASS claim.
+
+REST still limits history50/quizzes100 and has no practice-start idempotency key. Unknown POSTs are never blindly retried; bounded history cannot prove absence across clients. Existing Shell learns assigned-exam state asynchronously, so backend AI authorization remains authoritative before that response. No backend/common/Teacher/schema/migration/policy changes or credentials access, database reset, reset/stash, commit/push. OVERVIEW/EXAMS/RESULTS sharing ExamController is deferred as requested. Stop here for owner inspection.
+
+[Practice results and limits](task010a-student-practice/IMPLEMENTATION_RESULTS.md), [practice visual review/images](task010a-student-practice/VISUAL_REVIEW.md), [library results](task010b-personal-quizzes/IMPLEMENTATION_RESULTS.md), [library visual review/images](task010b-personal-quizzes/VISUAL_REVIEW.md). Earlier checkpoints below retain their recorded acceptance status.
 
 ## TASK-009F — overview dashboard checkpoint (2026-12-02)
 

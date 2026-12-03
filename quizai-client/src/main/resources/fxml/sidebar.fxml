@@ -1,22 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="sidebarRoot" fx:controller="com.quizai.client.ui.controllers.SidebarController"
-      styleClass="sidebar" prefWidth="238" minWidth="238" maxWidth="238" spacing="22">
-    <HBox alignment="CENTER_LEFT" spacing="11" styleClass="brand">
-        <Label text="Q" styleClass="brand-mark"/>
-        <VBox spacing="1"><Label text="QuizAI" styleClass="brand-name"/><Label text="KHÔNG GIAN HỌC TẬP" styleClass="brand-caption"/></VBox>
-    </HBox>
-    <Label text="HỌC TẬP CỦA BẠN" styleClass="eyebrow"/>
-    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sidebar-scroll" VBox.vgrow="ALWAYS">
-        <content><VBox fx:id="navigation" spacing="6"/></content>
-    </ScrollPane>
-    <VBox fx:id="sidebarNote" styleClass="sidebar-note" spacing="7" minHeight="-Infinity">
-        <Label text="Học theo nhịp của bạn" styleClass="small-heading" wrapText="true"/>
-        <Label text="Mỗi lần luyện tập là một bước tiến." styleClass="caption" wrapText="true"/>
-    </VBox>
-    <HBox alignment="CENTER_LEFT" spacing="10" styleClass="profile">
-        <Label text="Q" styleClass="avatar"/>
-        <VBox spacing="3"><Label text="QuizAI Client" styleClass="small-heading"/><Label text="Sinh viên" styleClass="caption"/></VBox>
-    </HBox>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:id="sidebarRoot" fx:controller="com.quizai.client.ui.controllers.SidebarController" styleClass="student-sidebar" prefWidth="248" minWidth="248" maxWidth="248" spacing="12">
+ <HBox fx:id="brand" alignment="CENTER_LEFT" spacing="11" styleClass="student-brand"><Label text="Q" styleClass="student-brand-mark"/><VBox fx:id="brandText" spacing="2"><Label text="QuizAI" styleClass="student-brand-name"/><Label text="KHÔNG GIAN HỌC TẬP" styleClass="student-brand-caption"/></VBox></HBox>
+ <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="student-nav-scroll" VBox.vgrow="ALWAYS"><content><VBox fx:id="navigation" spacing="12"/></content></ScrollPane>
+ <VBox fx:id="sidebarNote" styleClass="student-sidebar-note" spacing="6"><Label text="Học theo nhịp của bạn" styleClass="student-note-title"/><Label text="Tài liệu, luyện tập và lớp học trong một không gian." wrapText="true" styleClass="student-note-copy"/></VBox>
+ <VBox spacing="10" styleClass="student-account"><HBox fx:id="profile" alignment="CENTER_LEFT" spacing="10"><Label fx:id="avatar" text="Q" styleClass="student-avatar"/><VBox fx:id="profileText" spacing="3" HBox.hgrow="ALWAYS" minWidth="0"><Label fx:id="accountEmail" text="Chưa đăng nhập" maxWidth="160" styleClass="student-account-email"/><Label text="Sinh viên" styleClass="student-account-role"/></VBox></HBox><Button fx:id="studentLogout" text="Đăng xuất" maxWidth="Infinity" styleClass="student-logout"/></VBox>
 </VBox>

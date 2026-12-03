@@ -1,19 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.quizai.client.ui.controllers.ShellController" styleClass="theme-light">
-    <left><fx:include fx:id="sidebar" source="sidebar.fxml"/></left>
-    <center>
-        <BorderPane>
-            <top>
-                <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="16">
-                    <VBox spacing="3"><Label text="QuizAI / Học tập" styleClass="caption"/><Label fx:id="pageTitle" text="Tổng quan" styleClass="topbar-title"/></VBox>
-                    <Region HBox.hgrow="ALWAYS"/>
-                    <Label fx:id="sessionLabel" text="Chưa đăng nhập" styleClass="caption"/>
-                    <Button fx:id="logoutButton" text="Đăng xuất" onAction="#logout"/>
-                </HBox>
-            </top>
-            <center><StackPane fx:id="contentHost"/></center>
-        </BorderPane>
-    </center>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.quizai.client.ui.controllers.ShellController" styleClass="theme-light,student-shell" stylesheets="@../css/student-shell.css">
+ <left><fx:include fx:id="sidebar" source="sidebar.fxml"/></left>
+ <center><BorderPane><top><HBox styleClass="student-topbar" alignment="CENTER_LEFT" spacing="14"><Button fx:id="sidebarToggle" id="sidebar-toggle" onAction="#toggleSidebar" styleClass="student-collapse"/><Label text="QuizAI" styleClass="student-crumb-brand"/><Label text="/" styleClass="student-crumb-divider"/><Label fx:id="pageTitle" text="Tổng quan" styleClass="student-crumb-current"/><Region HBox.hgrow="ALWAYS"/></HBox></top><center><StackPane fx:id="contentHost"/></center></BorderPane></center>
 </BorderPane>

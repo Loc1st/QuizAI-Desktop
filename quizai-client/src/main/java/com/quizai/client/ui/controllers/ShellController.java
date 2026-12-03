@@ -1,6 +1,8 @@
 package com.quizai.client.ui.controllers;
 
 import com.quizai.client.ui.navigation.Screen;
+import com.quizai.client.ui.navigation.StudyRoute;
+import com.quizai.client.ui.navigation.StudentRoute;
 import com.quizai.client.ui.navigation.ViewLoader;
 import com.quizai.common.api.QuizApiClient;
 import javafx.fxml.FXML;
@@ -12,41 +14,55 @@ import java.io.IOException;
 public final class ShellController {
     @FXML private SidebarController sidebarController;
     @FXML private Label pageTitle;
-    @FXML private Label sessionLabel;
-    @FXML private Button logoutButton;
+    @FXML private Button sidebarToggle;
+    private Alert navigationAlert;
     @FXML private StackPane contentHost;
     private final QuizApiClient api=QuizApiClient.configured("STUDENT");
     private Object current;
     private boolean assignedExamActive;
+    private Screen currentScreen;
+    private StudentRoute destination;
+    public void navigate(StudentRoute route){destination=route;try{navigate(new StudyRoute(route.screen(),null,null,route.practiceSessionId()));}finally{destination=null;}}
+    private void restoreSelection(){if(currentScreen!=null)sidebarController.select(currentScreen);}
 
-    @FXML private void initialize(){sidebarController.setOnNavigate(this::navigate);showAuth();}
+    @FXML private void initialize(){sidebarController.setOnNavigate(this::navigate);sidebarController.setOnLogout(this::logout);sidebarController.collapsedProperty().addListener((p,o,n)->updateCollapse());updateCollapse();showAuth();}
+    @FXML private void toggleSidebar(){sidebarController.toggleCollapsed();}
+    private void updateCollapse(){boolean small=sidebarController.collapsedProperty().get();var icon=new com.quizai.client.ui.components.LineIcon();icon.setKind(small?"expand":"collapse");sidebarToggle.setGraphic(icon);String title=small?"Mở rộng thanh điều hướng":"Thu gọn thanh điều hướng";sidebarToggle.setTooltip(new Tooltip(title));sidebarToggle.setAccessibleText(title);}
     private void showAuth(){
-        closeView();
+        closeView();assignedExamActive=false;currentScreen=null;sidebarController.select(null);sidebarController.account(null);if(navigationAlert!=null){navigationAlert.close();navigationAlert=null;}
         try{
             ViewLoader.LoadedView view=ViewLoader.load("/fxml/auth.fxml");current=view.controller();
             ((AuthController)current).configure(api,()->navigate(Screen.OVERVIEW));contentHost.getChildren().setAll(view.root());
-            pageTitle.setText("Đăng nhập / Đăng ký");sessionLabel.setText("Chưa đăng nhập");logoutButton.setVisible(false);logoutButton.setManaged(false);sidebarController.setSignedIn(false);
+            pageTitle.setText("Đăng nhập / Đăng ký");sidebarController.setSignedIn(false);
         }catch(IOException error){throw new IllegalStateException("Cannot load authentication",error);}
     }
-    public void navigate(Screen screen){
+    public void navigate(Screen screen){navigate(new StudyRoute(screen));}
+    public void navigate(StudyRoute route){
+        Screen screen=route.screen();
         if(api.currentUser()==null){showAuth();return;}
-        if(current instanceof ExamController exam&&!exam.confirmDiscard())return;
-        if(assignedExamActive&&(screen==Screen.TUTOR||screen==Screen.PRACTICE)){
-            Alert alert=new Alert(Alert.AlertType.INFORMATION,"Hỗ trợ AI không khả dụng trong khi có lượt kiểm tra đang làm. Quay lại Bài kiểm tra để hoàn tất hoặc đọc lại trạng thái.");alert.initOwner(contentHost.getScene().getWindow());alert.showAndWait();return;
+        restoreSelection();
+        if(current instanceof ExamController exam&&!exam.confirmDiscard()){restoreSelection();return;}
+        if(current instanceof StudyController study&&!study.confirmLeave()){restoreSelection();return;}
+        if(assignedExamActive&&(screen==Screen.TUTOR||screen==Screen.PRACTICE||screen==Screen.QUIZZES||screen==Screen.DOCUMENTS)){
+            restoreSelection();Alert alert=new Alert(Alert.AlertType.INFORMATION,"Hỗ trợ AI không khả dụng trong khi có lượt kiểm tra đang làm. Quay lại Bài kiểm tra để hoàn tất hoặc đọc lại trạng thái.");alert.initOwner(contentHost.getScene().getWindow());alert.setTitle("Đang có bài kiểm tra");alert.setHeaderText("Hoàn tất lượt kiểm tra trước");alert.getDialogPane().getStyleClass().addAll("theme-light","qa-study");alert.getDialogPane().getStylesheets().add(getClass().getResource("/css/student-study.css").toExternalForm());navigationAlert=alert;alert.showAndWait();navigationAlert=null;restoreSelection();return;
         }
         closeView();
         try{
             ViewLoader.LoadedView view;
-            if(screen==Screen.CLASSES){view=ViewLoader.load("/fxml/classes.fxml");((ClassesController)view.controller()).configure(api,this::showAuth);}
-            else if(screen==Screen.EXAMS||screen==Screen.RESULTS||screen==Screen.OVERVIEW){
-                view=ViewLoader.load("/fxml/exams.fxml");((ExamController)view.controller()).configure(api,this::showAuth,value->assignedExamActive=value);
+            if(screen==Screen.CLASSES){view=ViewLoader.load("/fxml/classes.fxml");((ClassesController)view.controller()).configure(api,this::showAuth,this::navigate);}
+            else if(screen==Screen.RESULTS){view=ViewLoader.load("/fxml/results.fxml");((StudentResultsController)view.controller()).configure(api,this::showAuth,this::navigate,v->assignedExamActive=v,destination==null?null:destination.assignmentId(),destination!=null&&destination.resultsTab()==StudentRoute.ResultsTab.SELF_STUDY);}
+            else if(screen==Screen.OVERVIEW){view=ViewLoader.load("/fxml/overview.fxml");((OverviewController)view.controller()).configure(api,this::showAuth,this::navigate,this::navigate,v->assignedExamActive=v);}
+            else if(screen==Screen.EXAMS){
+                view=ViewLoader.load("/fxml/exams.fxml");((ExamController)view.controller()).configure(api,this::showAuth,value->assignedExamActive=value,false);
+                if(screen==Screen.EXAMS&&destination!=null)((ExamController)view.controller()).context(destination.assignmentId(),destination.classId(),destination.attemptId());
             }else{
-                view=ViewLoader.load("/fxml/study.fxml");((StudyController)view.controller()).configure(api,this::showAuth,screen);
+                view=ViewLoader.load("/fxml/study.fxml");((StudyController)view.controller()).configure(api,this::showAuth,route,this::navigate);
             }
-            current=view.controller();contentHost.getChildren().setAll(view.root());sidebarController.select(screen);sidebarController.setSignedIn(true);
-            pageTitle.setText(screen.title());sessionLabel.setText(api.currentUser().email());logoutButton.setVisible(true);logoutButton.setManaged(true);
+            currentScreen=screen;current=view.controller();contentHost.getChildren().setAll(view.root());sidebarController.select(screen);sidebarController.setSignedIn(true);
+            pageTitle.setText(screen.title());sidebarController.account(api.currentUser().email());
         }catch(IOException error){throw new IllegalStateException("Cannot load destination: "+screen,error);}
     }
-    @FXML private void logout(){if(current instanceof ExamController exam&&!exam.confirmDiscard())return;api.logout();assignedExamActive=false;showAuth();}
-    private void closeView(){if(current instanceof AuthController auth)auth.deactivate();else if(current instanceof ClassesController classes)classes.deactivate();else if(current instanceof ExamController exam)exam.close();else if(current instanceof AsyncController controller)controller.close();current=null;}
+    @FXML private void logout(){if(current instanceof ExamController exam&&!exam.confirmDiscard()){restoreSelection();return;}
+        if(current instanceof StudyController study&&!study.confirmLeave()){restoreSelection();return;}api.logout();assignedExamActive=false;showAuth();}
+    private void closeView(){if(current instanceof AuthController auth)auth.deactivate();else if(current instanceof ClassesController classes)classes.deactivate();else if(current instanceof ExamController exam)exam.close();else if(current instanceof OverviewController overview)overview.close();else if(current instanceof StudentResultsController results)results.close();else if(current instanceof AsyncController controller)controller.close();current=null;}
 }

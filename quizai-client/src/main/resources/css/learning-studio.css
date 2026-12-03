@@ -1,0 +1,36 @@
+/* Student document/tutor extension. Scoped; no changes to Practice or Teacher themes. */
+.learning-studio .ls-notice { -fx-text-fill:#5930C9; -fx-font-size:13px; -fx-wrap-text:true; }
+.learning-studio .ls-error { -fx-text-fill:#B42332; -fx-font-size:13px; -fx-wrap-text:true; }
+.learning-studio .ls-stat { -fx-background-color:white; -fx-border-color:#E2E0EB; -fx-background-radius:10; -fx-border-radius:10; -fx-padding:12 16; }
+.learning-studio .ls-stat-value { -fx-font-size:24px; -fx-font-weight:bold; }
+.learning-studio .ls-generator { -fx-border-color:#D7C9FA; }
+.learning-studio .list-view { -fx-background-color:white; -fx-background-insets:0; -fx-border-color:#E2E0EB; -fx-border-radius:8; -fx-background-radius:8; -fx-padding:1; }
+.learning-studio .list-cell { -fx-background-color:white; -fx-padding:12; -fx-border-color:transparent transparent #F2EFFB transparent; -fx-text-fill:#19162D; }
+.learning-studio .list-cell:empty { -fx-border-color:transparent; }
+.learning-studio .list-cell:filled:hover { -fx-background-color:#F0EBFF; }
+.learning-studio .list-cell:filled:selected { -fx-background-color:#EDE7FF; }
+.learning-studio .list-view:focused { -fx-border-color:#7047EB; }
+.learning-studio .ls-file-type { -fx-min-width:66; -fx-min-height:48; -fx-alignment:center; -fx-background-radius:10; -fx-font-weight:bold; -fx-font-size:20px; }
+.learning-studio .ls-ready { -fx-text-fill:#237A35; -fx-font-size:12px; }
+.learning-studio .text-area { -fx-background-color:white; -fx-background-insets:0; -fx-border-color:#E2E0EB; -fx-background-radius:8; -fx-border-radius:8; -fx-padding:6; -fx-font-size:14px; -fx-prompt-text-fill:#6B7280; }
+.learning-studio .text-area .content { -fx-background-color:white; -fx-background-insets:0; -fx-background-radius:8; -fx-padding:6; }
+.learning-studio .text-area:focused { -fx-border-color:#7047EB; }
+.learning-studio .spinner { -fx-background-color:white; -fx-border-color:#E2E0EB; -fx-border-radius:8; -fx-background-radius:8; -fx-min-height:38; -fx-pref-width:100; }
+.learning-studio .spinner .text-field { -fx-border-color:transparent; -fx-min-width:45; }
+.learning-studio .spinner .increment-arrow-button, .learning-studio .spinner .decrement-arrow-button { -fx-background-color:#F2EFFB; -fx-background-insets:0; -fx-padding:5 8; }
+.learning-studio .spinner .increment-arrow, .learning-studio .spinner .decrement-arrow { -fx-background-color:#5930C9; }
+.learning-studio .ls-dropzone { -fx-padding:28; -fx-background-color:#F2EFFB; -fx-background-radius:12; -fx-border-color:#BDA7F2; -fx-border-style:segments(5,4); -fx-border-radius:12; }
+.learning-studio .ls-chat-header { -fx-padding:16 24; -fx-background-color:white; -fx-border-color:transparent transparent #E2E0EB transparent; }
+.learning-studio .ls-messages { -fx-padding:24; -fx-background-color:#F7F7FC; }
+.learning-studio .ls-user-bubble { -fx-padding:14 18; -fx-background-color:#EDE7FF; -fx-background-radius:14 14 4 14; }
+.learning-studio .ls-ai-bubble { -fx-padding:14 18; -fx-background-color:white; -fx-background-radius:4 14 14 14; -fx-border-color:#E2E0EB; -fx-border-radius:4 14 14 14; }
+.learning-studio .ls-message-text { -fx-font-size:14px; -fx-line-spacing:4px; -fx-text-fill:#19162D; }
+.learning-studio .ls-copy { -fx-font-size:12px; -fx-padding:3 8; -fx-min-height:28; }
+.learning-studio .ls-composer { -fx-padding:14 24 16; -fx-background-color:white; -fx-border-color:#E2E0EB transparent transparent transparent; }
+.learning-studio .combo-box .list-cell { -fx-background-color:transparent; -fx-border-color:transparent; }
+
+.learning-studio .ss-hero.ls-document-hero { -fx-min-height:128; -fx-padding:14 24; }
+.learning-studio .ls-document-hero Canvas { -fx-opacity:1; }
+
+.learning-studio .ls-presets .button { -fx-padding:6 9; -fx-min-width:32; }
+.learning-studio .ls-document-hero .ss-hero-title { -fx-font-size:28px; }

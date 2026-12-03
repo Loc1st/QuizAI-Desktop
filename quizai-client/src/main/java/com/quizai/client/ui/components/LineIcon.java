@@ -26,6 +26,10 @@ public final class LineIcon extends StackPane {
     public void setKind(String value) {
         kind = value;
         path.setContent(switch (value) {
+            case "refresh" -> "M21 10 A9 9 0 1 0 20 17 M21 3 L21 10 L14 10";
+            case "logout" -> "M10 3 L3 3 L3 21 L10 21 M8 12 L22 12 M17 7 L22 12 L17 17";
+            case "collapse" -> "M3 3 L21 3 L21 21 L3 21 Z M9 3 L9 21 M17 8 L13 12 L17 16";
+            case "expand" -> "M3 3 L21 3 L21 21 L3 21 Z M9 3 L9 21 M13 8 L17 12 L13 16";
             case "book" -> "M3 4 Q8 2 12 5 Q16 2 21 4 L21 20 Q16 18 12 21 Q8 18 3 20 Z M12 5 L12 21";
             case "layers" -> "M12 3 L22 8 L12 13 L2 8 Z M2 13 L12 18 L22 13 M2 18 L12 23 L22 18";
             case "file" -> "M5 2 L14 2 L20 8 L20 22 L5 22 Z M14 2 L14 8 L20 8 M9 13 L16 13 M9 17 L16 17";

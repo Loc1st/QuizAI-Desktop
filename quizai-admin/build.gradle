@@ -124,3 +124,10 @@ tasks.register('overviewDashboardBehaviorTest', JavaExec) {
         jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
     }
 }
+
+tasks.register('accountVisualTest', JavaExec) {
+ group='verification'; dependsOn guiSmokeClasses; classpath=sourceSets.guiSmoke.runtimeClasspath
+ mainClass='com.quizai.admin.ui.AccountVisual'; workingDir=rootProject.projectDir
+ systemProperty 'account.phase', project.findProperty('accountPhase') ?: 'before'
+ doFirst { def fx=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fx; jvmArgs '--module-path',fx.asPath,'--add-modules','javafx.controls,javafx.fxml' }
+}

@@ -1,0 +1,47 @@
+/* Global Student chrome only: content/auth controls keep their existing scoped styles. */
+.student-shell { -shell-primary:#7047EB; -shell-selected:#EDE7FF; -shell-text:#19162D; -shell-muted:#6B7280; -shell-border:#E2E0EB; -fx-background-color:#F7F7FC; }
+.student-shell .student-sidebar { -fx-background-color:white; -fx-padding:24 14 16 14; -fx-border-color:transparent -shell-border transparent transparent; -fx-spacing:14; }
+.student-shell .student-brand { -fx-padding:0 8 12 8; }
+.student-shell .student-brand-mark { -fx-background-color:linear-gradient(to bottom right,#9474ED,#7047EB); -fx-background-radius:13; -fx-min-width:44; -fx-min-height:44; -fx-alignment:center; -fx-text-fill:white; -fx-font-size:27px; -fx-font-weight:bold; }
+.student-shell .student-brand-name { -fx-text-fill:-shell-text; -fx-font-size:25px; -fx-font-weight:bold; }
+.student-shell .student-brand-caption { -fx-text-fill:-shell-muted; -fx-font-size:9px; }
+.student-shell .student-nav-group { -fx-text-fill:-shell-muted; -fx-font-size:11px; -fx-font-weight:bold; -fx-padding:8 10 4 10; }
+.student-shell .student-nav-item { -fx-background-color:transparent; -fx-background-insets:0; -fx-border-color:transparent; -fx-background-radius:9; -fx-border-radius:9; -fx-padding:9 12; -fx-min-height:42; -fx-font-family:"Segoe UI"; -fx-font-size:13px; -fx-font-weight:normal; -fx-text-fill:#4C475F; -fx-graphic-text-gap:12; -fx-alignment:center-left; }
+.student-shell .student-nav-item .icon-stroke { -fx-stroke:#77718B; -fx-fill:transparent; -fx-stroke-width:1.8; }
+.student-shell .student-nav-item:hover { -fx-background-color:#F0EBFF; -fx-text-fill:#5930C9; }
+.student-shell .student-nav-item:selected { -fx-background-color:-shell-selected; -fx-text-fill:#5930C9; -fx-font-weight:bold; }
+.student-shell .student-nav-item:selected .icon-stroke { -fx-stroke:-shell-primary; }
+.student-shell .student-nav-item:focused { -fx-border-color:-shell-primary; }
+.student-shell .student-nav-item:armed { -fx-background-color:#E2D8FF; }
+.student-shell .student-nav-item:disabled { -fx-opacity:.55; }
+.student-shell .student-nav-scroll, .student-shell .student-nav-scroll > .viewport { -fx-background-color:transparent; -fx-padding:0; -fx-background-insets:0; }
+.student-shell .student-nav-scroll .scroll-bar { -fx-background-color:transparent; -fx-pref-width:7; }
+.student-shell .student-nav-scroll .scroll-bar .track { -fx-background-color:transparent; }
+.student-shell .student-nav-scroll .scroll-bar .thumb { -fx-background-color:-shell-border; -fx-background-radius:5; }
+.student-shell .student-nav-scroll .increment-button, .student-shell .student-nav-scroll .decrement-button { -fx-padding:0; -fx-background-color:transparent; }
+.student-shell .student-nav-scroll .increment-arrow, .student-shell .student-nav-scroll .decrement-arrow { -fx-padding:0; -fx-shape:""; }
+.student-shell .student-sidebar-note { -fx-background-color:#F2EFFB; -fx-background-radius:10; -fx-padding:14; }
+.student-shell .student-note-title { -fx-text-fill:#39255F; -fx-font-size:13px; -fx-font-weight:bold; }
+.student-shell .student-note-copy { -fx-text-fill:#625376; -fx-font-size:12px; }
+.student-shell .student-account { -fx-padding:14 6 0 6; -fx-border-color:-shell-border transparent transparent transparent; }
+.student-shell .student-avatar { -fx-background-color:#EDE7FF; -fx-background-radius:18; -fx-min-width:36; -fx-min-height:36; -fx-alignment:center; -fx-font-size:16px; -fx-font-weight:bold; -fx-text-fill:#5930C9; }
+.student-shell .student-account-email { -fx-font-size:12px; -fx-font-weight:bold; -fx-text-fill:-shell-text; }
+.student-shell .student-account-role { -fx-font-size:12px; -fx-text-fill:-shell-muted; }
+.student-shell .student-logout, .student-shell .student-collapse { -fx-background-color:white; -fx-background-insets:0; -fx-border-color:-shell-border; -fx-background-radius:8; -fx-border-radius:8; -fx-text-fill:#5930C9; -fx-font-size:13px; -fx-padding:8 10; -fx-min-height:38; -fx-graphic-text-gap:10; }
+.student-shell .student-logout .icon-stroke, .student-shell .student-collapse .icon-stroke { -fx-stroke:#5930C9; -fx-fill:transparent; -fx-stroke-width:1.7; }
+.student-shell .student-logout:hover, .student-shell .student-collapse:hover { -fx-background-color:#F0EBFF; }
+.student-shell .student-logout:focused, .student-shell .student-collapse:focused { -fx-border-color:-shell-primary; }
+.student-shell .student-sidebar:collapsed { -fx-padding:20 10 14 10; }
+.student-shell .student-sidebar:collapsed .student-brand { -fx-padding:0 0 8 0; }
+.student-shell .student-sidebar:collapsed .student-nav-item { -fx-padding:10 0; }
+.student-shell .student-sidebar:collapsed .student-account { -fx-padding:12 0 0 0; }
+.student-shell .student-sidebar:collapsed .student-logout { -fx-padding:8 0; }
+.student-shell .student-topbar { -fx-background-color:white; -fx-border-color:transparent transparent -shell-border transparent; -fx-padding:12 24; -fx-min-height:64; -fx-max-height:64; }
+.student-shell .student-crumb-brand, .student-shell .student-crumb-divider { -fx-font-size:13px; -fx-text-fill:-shell-muted; }
+.student-shell .student-crumb-current { -fx-font-size:14px; -fx-font-weight:bold; -fx-text-fill:-shell-text; }
+
+.student-shell .student-sidebar:collapsed .student-nav-item { -fx-alignment:center; }
+
+.student-shell .student-sidebar:short .student-nav-item { -fx-min-height:40; -fx-padding:8 12; }
+.student-shell .student-sidebar:short .student-nav-group { -fx-padding:4 10 2 10; }
+.student-shell .student-sidebar:short:collapsed .student-nav-item { -fx-padding:8 0; }

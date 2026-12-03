@@ -53,3 +53,56 @@ tasks.register('guiBehaviorTest', JavaExec) {
         jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
     }
 }
+
+tasks.register('privateStudyBehaviorTest', JavaExec) {
+ group='verification'
+ dependsOn guiSmokeClasses
+ classpath=sourceSets.guiSmoke.runtimeClasspath
+ mainClass='com.quizai.client.ui.PrivateStudyBehavior'
+ workingDir=rootProject.projectDir
+ systemProperty 'quizai.study.before', project.hasProperty('studyBefore')
+ doFirst { def fxModules=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fxModules; jvmArgs '--module-path',fxModules.asPath,'--add-modules','javafx.controls,javafx.fxml,jdk.httpserver' }
+}
+
+tasks.register('aiLearningStudioBehaviorTest', JavaExec) {
+    group = 'verification'
+    description = 'Native document studio/tutor against isolated loopback HTTP fixtures; no real Gemini or database.'
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.client.ui.AiStudioBehavior'
+    workingDir = rootProject.projectDir
+    systemProperty 'quizai.studio.before', project.hasProperty('studioBefore')
+    systemProperty 'quizai.studio.capture', project.findProperty('studioCapture') ?: 'all'
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}
+
+tasks.register('studentExperienceBehaviorTest', JavaExec) {
+ group='verification'
+ dependsOn guiSmokeClasses
+ classpath=sourceSets.guiSmoke.runtimeClasspath
+ mainClass='com.quizai.client.ui.ExamExperienceBehavior'
+ workingDir=rootProject.projectDir
+ systemProperty 'quizai.experience.before',project.hasProperty('experienceBefore')
+ doFirst { def fx=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fx; jvmArgs '--module-path',fx.asPath,'--add-modules','javafx.controls,javafx.fxml,jdk.httpserver' }
+}
+
+tasks.register('studentOverviewBehaviorTest', JavaExec) {
+ group='verification'
+ dependsOn guiSmokeClasses
+ classpath=sourceSets.guiSmoke.runtimeClasspath
+ mainClass='com.quizai.client.ui.StudentOverviewBehavior'
+ workingDir=rootProject.projectDir
+ systemProperty 'quizai.overview.before',project.hasProperty('overviewBefore')
+ doFirst { def fx=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fx; jvmArgs '--module-path',fx.asPath,'--add-modules','javafx.controls,javafx.fxml,jdk.httpserver' }
+}
+
+tasks.register('accountVisualTest', JavaExec) {
+ group='verification'; dependsOn guiSmokeClasses; classpath=sourceSets.guiSmoke.runtimeClasspath
+ mainClass='com.quizai.client.ui.AccountVisual'; workingDir=rootProject.projectDir
+ systemProperty 'account.phase', project.findProperty('accountPhase') ?: 'before'
+ doFirst { def fx=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fx; jvmArgs '--module-path',fx.asPath,'--add-modules','javafx.controls,javafx.fxml' }
+}

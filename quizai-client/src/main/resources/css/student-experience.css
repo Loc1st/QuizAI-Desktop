@@ -1,0 +1,24 @@
+.student-experience .page { -fx-padding:20 24 24 24; -fx-spacing:16; }
+.student-experience .se-badge { -fx-background-radius:6; -fx-padding:5 8; -fx-font-size:12px; -fx-font-weight:bold; }
+.student-experience .se-purple { -fx-background-color:#EDE7FF; -fx-text-fill:#5930C9; }
+.student-experience .se-green { -fx-background-color:#E6F5E8; -fx-text-fill:#237A35; }
+.student-experience .se-neutral { -fx-background-color:#EFF0F5; -fx-text-fill:#616578; }
+.student-experience .se-clock { -fx-font-size:23px; -fx-font-weight:bold; -fx-text-fill:#5930C9; }
+.student-experience .feedback { -fx-padding:4 24; -fx-font-size:13px; }
+.student-experience .ss-question { -fx-padding:20; }
+.student-experience .ss-hero { -fx-min-height:160; }
+.student-experience .ss-option { -fx-padding:12; }
+.student-experience .ss-player-footer .button { -fx-min-width:115; }
+.student-experience .list-view { -fx-background-color:white; -fx-border-color:#E2E0EB; -fx-background-radius:10; -fx-border-radius:10; -fx-padding:2; }
+.student-experience .list-view .list-cell { -fx-background-color:white; -fx-padding:10; -fx-text-fill:#19162D; }
+.student-experience .list-view .list-cell:filled:selected { -fx-background-color:#EDE7FF; }
+.student-experience .chart-bar { -fx-background-insets:0; -fx-background-radius:4 4 0 0; }
+.student-experience .dialog-pane .header-panel { -fx-background-color:#FFFFFF; }
+.student-experience .dialog-pane .header-panel .label { -fx-font-size:20px; -fx-font-weight:bold; }
+.student-experience .button-bar { -fx-padding:16 0 0 0; }
+
+.student-experience .ss-hero:narrow { -fx-padding:14 18; -fx-min-height:90; }
+.student-experience .ss-hero:narrow .ss-hero-title { -fx-font-size:24px; }
+.student-experience .ss-kpi { -fx-padding:12 16; }
+.student-experience .ss-kpi-value { -fx-font-size:28px; }
+.student-experience .se-error { -fx-text-fill:#B42332; }
