@@ -12,6 +12,7 @@ public class QuizAIClientApplication extends Application {
         stage.setMinWidth(1024);
         stage.setMinHeight(700);
         stage.show();
+        System.out.println("QUIZAI_DESKTOP_READY Student");
     }
 
     public static void main(String[] args) {

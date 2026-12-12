@@ -88,7 +88,7 @@ class V2HardeningSourceContractTest {
         var manifest = V2ReleaseManifest.snapshot();
         String crc = manifest.history().stream().map(h -> h.checksum().toString()).collect(java.util.stream.Collectors.joining(","));
         assertTrue(catalog.contains("expected_checksums integer[] := ARRAY[" + crc + "]"));
-        assertTrue(catalog.contains("versions IS DISTINCT FROM ARRAY['1','2','3','4','5']"));
+        assertTrue(catalog.contains("versions IS DISTINCT FROM ARRAY['1','2','3','4','5','6']"));
         assertTrue(catalog.contains("uuid_primary_keys<>24"));
         assertTrue(function("quizai_v2_attempt_answer_guard").contains("IF accepted_at>=a.deadline_at"));
     }

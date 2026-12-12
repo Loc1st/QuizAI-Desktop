@@ -213,10 +213,28 @@ public class TeacherExamService {
         if (request == null) throw new ApiException(400,"Release configuration is required");
         String releaseMode = mode(request.answerReleaseMode());
         db.lock();
-        ownedAssignment(p,assignmentId);
+        var original=db.one("SELECT * FROM assignments WHERE id=? AND teacher_id=? FOR UPDATE",assignmentId,p.userId());
+        Instant now=db.now();
+        Instant score=request.scoreReleaseAt(),answers=request.answerReleaseAt();
+        if(request.publishScoreNow()||request.publishAnswersNow()) {
+            if(!"PUBLISHED".equals(str(original,"status")))throw new ApiException(409,"Giao bài trước khi công bố kết quả.");
+            var state=db.releaseStatus(original,now);
+            if(request.publishScoreNow()) {
+                if(!state.canPublishScore())throw new ApiException(409,"Điểm đã công bố hoặc chưa có kết quả chấm hợp lệ.");
+                score=now;
+            }
+            if(request.publishAnswersNow()) {
+                if(!state.canPublishAnswers())throw new ApiException(409,"Chưa thể công bố đáp án: bài chưa kết thúc an toàn hoặc đáp án đã công bố.");
+                answers=now;
+            }
+        }
+        // Keep old stored schedules intact on unrelated edits; reject new unsafe schedules.
+        if(!java.util.Objects.equals(answers,instant(original,"answer_release_at"))
+                ||!java.util.Objects.equals(releaseMode,str(original,"answer_release_mode")))
+            validateAnswerSchedule(answers,instant(original,"closes_at"));
         // V5 rejects changing any release that has already become available, even if never fetched.
         db.jdbc().update("UPDATE assignments SET score_release_at=?,answer_release_at=?,answer_release_mode=? WHERE id=?",
-                time(request.scoreReleaseAt()),time(request.answerReleaseAt()),releaseMode,assignmentId);
+                time(score),time(answers),releaseMode,assignmentId);
         db.audit(p.userId(),"ASSIGNMENT_RELEASE_CHANGED","ASSIGNMENT",assignmentId);
         return ownedAssignment(p,assignmentId);
     }
@@ -311,6 +329,11 @@ public class TeacherExamService {
         if(r.classId()==null || r.quizId()==null || r.opensAt()==null || r.closesAt()==null || !r.opensAt().isBefore(r.closesAt())
                 || r.durationMinutes()==null || r.durationMinutes()<1 || r.durationMinutes()>1440
                 || (r.maxAttempts()!=null && (r.maxAttempts()<1 || r.maxAttempts()>100))) throw new ApiException(400,"Invalid assignment configuration");
+        validateAnswerSchedule(r.answerReleaseAt(),r.closesAt());
+    }
+
+    private static void validateAnswerSchedule(Instant answerAt,Instant close) {
+        if(answerAt!=null&&answerAt.isBefore(close))throw new ApiException(400,"Hẹn công bố đáp án từ thời điểm kết thúc bài kiểm tra trở đi.");
     }
 
     private static String mode(String value) {

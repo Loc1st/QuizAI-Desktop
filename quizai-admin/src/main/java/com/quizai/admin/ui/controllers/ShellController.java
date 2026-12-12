@@ -18,18 +18,23 @@ public final class ShellController {
     @FXML private StackPane contentHost;
     private final QuizApiClient api=QuizApiClient.configured("TEACHER");
     private Object current;
+    @FXML private javafx.scene.Node sidebar; @FXML private javafx.scene.Node businessTopbar;
+    private void chrome(boolean signed){sidebar.setVisible(signed);sidebar.setManaged(signed);businessTopbar.setVisible(signed);businessTopbar.setManaged(signed);}
+    private void profile(){if(api.currentUser()==null){showAuth();return;}if(!confirmLeave())return; closeView();var account=new AccountWorkspace(api,this::showAuth,this::refreshAccount,()->false);current=account;javafx.scene.control.ScrollPane scroll=new javafx.scene.control.ScrollPane(account);scroll.setFitToWidth(true);contentHost.getChildren().setAll(scroll);pageTitle.setText("Hồ sơ cá nhân");}
+    private void refreshAccount(){if(api.currentUser()!=null){sessionLabel.setText(api.currentUser().label());sidebarController.accountUser(api.currentUser());}}
+
     private UUID assignmentQuizId;
     private UUID overviewClassId,overviewAssignmentId;
     private com.quizai.common.api.ApiModels.Question bankQuestion;
     private Screen currentScreen;
-    public boolean confirmLeave(){
+    public boolean confirmLeave(){if(current instanceof AccountWorkspace a)return a.confirmLeave();
         if(current instanceof QuizBuilderController builder)return builder.confirmLeave();
         if(current instanceof TeacherWorkspaceController teacher)return teacher.confirmLeave();
         return !(current instanceof QuestionBankController bank)||bank.confirmLeave();
     }
 
-    @FXML private void initialize(){sidebarController.setOnNavigate(this::navigate);showAuth();}
-    private void showAuth(){
+    @FXML private void initialize(){sidebarController.setOnNavigate(this::navigate);sidebarController.setOnProfile(this::profile);showAuth();}
+    private void showAuth(){chrome(false);
         closeView();
         try{
             ViewLoader.LoadedView view=ViewLoader.load("/fxml/auth.fxml");current=view.controller();
@@ -55,11 +60,11 @@ public final class ShellController {
                 teacher.configure(api,this::showAuth,screen,this::navigate);
                 assignmentQuizId=null;
             }
-            currentScreen=screen;
+            chrome(true);refreshAccount();currentScreen=screen;
             contentHost.getChildren().setAll(view.root());sidebarController.select(screen);sidebarController.setSignedIn(true);
             pageTitle.setText((screen==Screen.OVERVIEW||screen==Screen.BANK||screen==Screen.ASSIGN||screen==Screen.RESULTS||screen==Screen.SUMMARY)?"Giảng dạy":screen.title());sessionLabel.setText(api.currentUser().email());logoutButton.setVisible(true);logoutButton.setManaged(true);
         }catch(IOException error){throw new IllegalStateException("Cannot load destination: "+screen,error);}
     }
     @FXML private void logout(){if(confirmLeave()){api.logout();showAuth();}}
-    private void closeView(){if(current instanceof AuthController auth)auth.deactivate();else if(current instanceof AsyncController controller)controller.close();current=null;}
+    private void closeView(){if(current instanceof AccountWorkspace a)a.close();if(current instanceof AuthController auth)auth.deactivate();else if(current instanceof AsyncController controller)controller.close();current=null;}
 }

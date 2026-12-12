@@ -6,6 +6,14 @@ import java.time.Instant;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 class LearningStudioModelTest {
+    @org.junit.jupiter.api.Test void aiConfigurationAndSafetyMessagesStaySpecificWithoutChangingUnknownWritePolicy(){
+        var missing=new com.quizai.common.api.ApiException(503,"AI chưa cấu hình key và model trên máy chủ.");
+        org.junit.jupiter.api.Assertions.assertEquals(missing.getMessage(),com.quizai.client.ui.controllers.LearningStudioModel.error(missing));
+        org.junit.jupiter.api.Assertions.assertTrue(com.quizai.client.ui.controllers.LearningStudioModel.unknown(missing));
+        var blocked=new com.quizai.common.api.ApiException(422,"AI từ chối nội dung theo chính sách an toàn.");
+        org.junit.jupiter.api.Assertions.assertEquals(blocked.getMessage(),com.quizai.client.ui.controllers.LearningStudioModel.error(blocked));
+        org.junit.jupiter.api.Assertions.assertFalse(com.quizai.client.ui.controllers.LearningStudioModel.unknown(blocked));
+    }
     @Test void pdfTutorRequiresPdfAndReady() {
         assertTrue(LearningStudioModel.tutor(doc("PDF","READY")));
         assertFalse(LearningStudioModel.tutor(doc("DOCX","READY")));

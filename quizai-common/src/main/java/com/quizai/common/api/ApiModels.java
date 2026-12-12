@@ -9,7 +9,11 @@ import java.util.UUID;
 public final class ApiModels {
     private ApiModels() { }
 
-    public record User(UUID id, String email, String role) { }
+    public record User(UUID id, String email, String role, String displayName, String username, String phone, Instant createdAt, Instant updatedAt) {
+ public User(UUID id,String email,String role){this(id,email,role,null,null,null,null,null);}
+ public String label(){return displayName==null||displayName.isBlank()?email:displayName;}
+ public boolean profileIncomplete(){return displayName==null||displayName.isBlank()||username==null||phone==null;}
+ }
     public record ClassView(UUID id, UUID teacherId, String name, String status,
                             boolean joinEnabled, String joinCode, UUID membershipId, Instant joinedAt) { }
     public record Member(UUID membershipId, UUID studentId, String email, Instant joinedAt) { }
@@ -19,9 +23,17 @@ public final class ApiModels {
                            UUID subjectId, UUID topicId, String difficulty, String approvalStatus,
                            String origin, List<QuestionOption> options) { }
     public record Quiz(UUID id, String title, String status, List<UUID> questionVersionIds) { }
+    public record ReleaseStatus(Instant serverTime, String scoreState, String answerState,
+                                boolean scoreLocked, boolean answerLocked,
+                                boolean canPublishScore, boolean canPublishAnswers) { }
     public record Assignment(UUID id, UUID classId, UUID quizId, String title, Instant opensAt,
                              Instant closesAt, int durationMinutes, int maxAttempts, String status,
-                             Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode) { }
+                             Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode, ReleaseStatus release) {
+        public Assignment(UUID id, UUID classId, UUID quizId, String title, Instant opensAt, Instant closesAt,
+                          int durationMinutes, int maxAttempts, String status, Instant score, Instant answers, String mode) {
+            this(id,classId,quizId,title,opensAt,closesAt,durationMinutes,maxAttempts,status,score,answers,mode,null);
+        }
+    }
     public record StudentAssignment(UUID id, UUID recipientId, UUID classId, String title, Instant opensAt,
                                     Instant closesAt, int durationMinutes, int maxAttempts, int attemptsUsed,
                                     boolean canStart, UUID activeAttemptId, BigDecimal bestScore,

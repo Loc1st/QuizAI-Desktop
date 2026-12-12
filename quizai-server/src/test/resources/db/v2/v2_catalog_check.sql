@@ -13,7 +13,7 @@ DECLARE
   migration_count integer;
   versions text[]; scripts text[]; checksums integer[]; ranks integer[]; valid boolean;
   uuid_primary_keys integer;
-  expected_checksums integer[] := ARRAY[-687492251,2042360829,-1945806434,-970986061,-1233916456];
+  expected_checksums integer[] := ARRAY[-687492251,2042360829,-1945806434,-970986061,-1233916456,-1622768630];
 BEGIN
   IF current_database() NOT IN ('quizai_v2_test','quizai_v2_dev') THEN
       RAISE EXCEPTION 'Wrong DB: %, expected quizai_v2_test/dev only', current_database();
@@ -27,9 +27,9 @@ BEGIN
          array_agg(checksum ORDER BY installed_rank),array_agg(installed_rank ORDER BY installed_rank),
          bool_and(success AND type='SQL' AND checksum IS NOT NULL)
     INTO migration_count,versions,scripts,checksums,ranks,valid FROM public.flyway_schema_history;
-  IF migration_count<>5 OR valid IS NOT TRUE OR versions IS DISTINCT FROM ARRAY['1','2','3','4','5']
-    OR ranks IS DISTINCT FROM ARRAY[1,2,3,4,5]
-    OR scripts IS DISTINCT FROM ARRAY['V1__v2_identity_class_catalog.sql','V2__v2_documents_questions_quizzes.sql','V3__v2_practice_and_ai.sql','V4__v2_assignments_attempts_audit.sql','V5__v2_integrity_guards.sql']
+  IF migration_count<>6 OR valid IS NOT TRUE OR versions IS DISTINCT FROM ARRAY['1','2','3','4','5','6']
+    OR ranks IS DISTINCT FROM ARRAY[1,2,3,4,5,6]
+    OR scripts IS DISTINCT FROM ARRAY['V1__v2_identity_class_catalog.sql','V2__v2_documents_questions_quizzes.sql','V3__v2_practice_and_ai.sql','V4__v2_assignments_attempts_audit.sql','V5__v2_integrity_guards.sql','V6__v2_user_profile_login_identifiers.sql']
     OR checksums IS DISTINCT FROM expected_checksums THEN
       RAISE EXCEPTION 'V2 versions/scripts/checksums/history mismatch';
   END IF;
@@ -44,5 +44,5 @@ BEGIN
     AND data_type<>'timestamp with time zone') THEN
       RAISE EXCEPTION 'Business event timestamps must be TIMESTAMPTZ';
   END IF;
-  RAISE NOTICE 'V2 catalog PASS: 24 business tables + 5 Flyway migrations on %', current_database();
+  RAISE NOTICE 'V2 catalog PASS: 24 business tables + 6 Flyway migrations on %', current_database();
 END $$;

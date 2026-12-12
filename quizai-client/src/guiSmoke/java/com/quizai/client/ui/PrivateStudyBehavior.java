@@ -452,8 +452,8 @@ public final class PrivateStudyBehavior {
             try {
                 while(hold)Thread.sleep(15);
                 while(holdAi&&path.contains("/ai/"))Thread.sleep(15);
-                if(path.equals("/api/auth/login"))out=m("token","fixture","expiresAt","2099-01-01T00:00:00Z","user",m("id",id(1),"email","student@fixture.invalid","role","STUDENT"));
-                else if(path.equals("/api/auth/logout"))out=List.of();
+                if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))out=m("token","fixture","expiresAt","2099-01-01T00:00:00Z","user",m("id",id(1),"email","student@fixture.invalid","role","STUDENT"));
+                else if((path.equals("/api/auth/logout")||path.equals("/api/v2/auth/logout")))out=List.of();
                 else if(path.equals("/api/v2/student/assignments"))out=assignmentActive?List.of(m("id",id(800),"recipientId",id(801),"classId",id(802),"title","Bài kiểm tra HTTP fixture","opensAt","2020-01-01T00:00:00Z","closesAt","2099-01-01T00:00:00Z","durationMinutes",20,"maxAttempts",2,"attemptsUsed",1,"activeAttemptId",id(803),"canStart",false,"scoreAvailable",false,"answerAvailable",false)):List.of();
                 else if(path.equals("/api/classes/joined")&&method.equals("GET"))out=List.of();
                 else if(path.equals("/api/v2/practice/quizzes")) {

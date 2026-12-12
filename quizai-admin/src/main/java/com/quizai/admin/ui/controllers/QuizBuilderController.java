@@ -174,7 +174,9 @@ public final class QuizBuilderController extends AsyncController {
             if(!selected.isEmpty()){VBox added=new VBox(6);for(int i=0;i<selected.size();i++){Question q=selected.get(i);added.getChildren().add(new FlowPane(8,8,label((i+1)+". "+shortStem(q)+" · "+status(q),"caption"),button("Sửa câu "+(i+1),()->{if(editingDirty&&!discardEditor())return;manualMode=true;editorHost.getChildren().setAll(questionEditor(q));editingDirty=false;sourceView();}),button("Bỏ khỏi bộ đề "+(i+1),()->{selected.remove(q);dirty=true;render();sourceView();})));}TitledPane addedPane=new TitledPane("Câu đã thêm vào bộ đề ("+selected.size()+")",added);addedPane.setExpanded(false);workspace.getChildren().add(addedPane);}
             Button back=button("Quay lại phương thức",()->{if((editingDirty||sourceDirty||!pendingItems.isEmpty())&&!discardEditor())return;manual=null;editorHost.getChildren().clear();editingDirty=false;sourceDirty=false;pendingItems.clear();sourceMode="CHOOSE";render();});
             workspace.getChildren().addFirst(back);workspace.getChildren().add(source);
-            footer.getChildren().setAll(button("Hủy",()->{if(confirmLeave()){composing=false;list();}}),primary("Tiếp tục",()->{if(validate(false)){step=2;render();}}));
+            Label nextHint=label("AI".equals(sourceMode)?"Tạo câu hỏi xem trước, kiểm tra nội dung rồi tiếp tục.":"Thêm câu hỏi vào bộ đề trước khi tiếp tục.","caption");
+            nextHint.setMaxWidth(420);
+            footer.getChildren().setAll(button("Hủy",()->{if(confirmLeave()){composing=false;list();}}),nextHint,primary("Tiếp tục",this::continueDraft));
             if(manualMode&&"MANUAL".equals(sourceMode)){Node backNode=workspace.getChildren().removeFirst(),titleNode=workspace.getChildren().removeFirst(),stepNode=workspace.getChildren().removeFirst();Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);workspace.getChildren().addFirst(titleNode);workspace.getChildren().addFirst(row(backNode,space,stepNode));}
 
         } else {
@@ -217,6 +219,12 @@ public final class QuizBuilderController extends AsyncController {
         if((sourceDirty||editingDirty||!pendingItems.isEmpty())&&!discardEditor())return;
         manual=null;editorHost.getChildren().clear();pendingItems.clear();editingPending=null;editingDirty=false;sourceDirty=false;
         sourceDocumentId=null;previewOrigin="MANUAL";sourceMode=mode;manualMode="MANUAL".equals(mode);render();sourceView();
+    }
+    private void continueDraft() {
+        if(isBusy()){feedback.setText("Đang chờ máy chủ xác nhận. Vui lòng đợi kết quả hiện tại.");return;}
+        if(validate(false)){step=2;render();return;}
+        String message=titleError.getText().isEmpty()?feedback.getText():titleError.getText();
+        com.quizai.admin.ui.components.Toast.show(workspace,message,com.quizai.admin.ui.components.Toast.Kind.ERROR);
     }
     private boolean validate(boolean saving) {
         titleError.setText(title.getText().trim().isEmpty()||title.getText().trim().length()>200?"Nhập tên bộ đề từ 1 đến 200 ký tự.":"");
@@ -478,7 +486,7 @@ public final class QuizBuilderController extends AsyncController {
             run(()->material.getText().isBlank()?authoring.generate(request):api.study().paste(title.getText().isBlank()?"Học liệu tạo đề":title.getText(),material.getText()).thenCompose(document->{request.put("documentId",document.id());return authoring.generate(request);}),preview->acceptPreview(preview,"AI"));
         });generate.setDisable(true);
         source.getChildren().setAll(label("Gemini tạo câu mới theo danh mục chương thật. Kết quả phải được giảng viên kiểm tra và duyệt trước khi lưu bộ đề.","muted"),subject,row(whole,byChapter),chapterRows,new TitledPane("Yêu cầu chung",prompt),new TitledPane("Học liệu dán thêm (tùy chọn)",material),row(label("Tổng số câu","caption"),total,difficulty),allocation,availability,generate);
-        run(authoring::availability,state->{availability.setText(state.available()?"Backend đã bật Gemini sau nghiệm thu.":"AI chưa khả dụng: "+state.reason());generate.setDisable(!state.available());});
+        run(authoring::availability,state->{availability.setText((state.available()?"":"AI chưa khả dụng: ")+state.reason());generate.setDisable(!state.available());});
     }
     private void save() {
         if(uncertain||!validate(true))return;

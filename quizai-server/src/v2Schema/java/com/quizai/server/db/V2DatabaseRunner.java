@@ -39,7 +39,7 @@ public final class V2DatabaseRunner {
 
     static String action(String[] args, Map<String, String> env) {
         String action = args.length == 0 ? "preview" : args.length == 1 ? args[0] : "";
-        if (!Set.of("preview", "freezeRelease", "verifyRelease", "verifyResumeProof", "inspect", "deploy", "resume").contains(action)) {
+        if (!Set.of("preview", "freezeRelease", "verifyRelease", "verifyResumeProof", "inspect", "deploy", "resume", "testAccountUpgrade").contains(action)) {
             throw new IllegalArgumentException("Choose preview, freezeRelease, verifyRelease, verifyResumeProof, inspect, deploy or resume");
         }
         if (Set.of("inspect", "deploy", "resume").contains(action)) {
@@ -51,6 +51,7 @@ public final class V2DatabaseRunner {
 
     static void run(String[] args, Map<String, String> env) throws Exception {
         String action = action(args, env);
+        if (action.equals("testAccountUpgrade")) { V6AccountUpgrade.run(env); return; }
         if (action.equals("preview")) {
             V2SchemaPreparation.prepare("sources", Map.of());
             System.out.println("V2 runner preview: no database access. Future live authorization is separate; DEV requires every TEST gate.");
@@ -101,6 +102,7 @@ public final class V2DatabaseRunner {
         release.unchanged();
         if (recovery != null) { V2DatabaseSafety.require(recovery.equals(V2ResumeProof.current(release)), "Recovery evidence drift"); }
         gate.requirePass(); // There is deliberately no DEV connection before this line.
+        V2DatabaseSafety.require("OWNER_APPROVED_TASK011_DEV".equals(env.get("QUIZAI_V2_DEV_APPROVAL")), "DEV requires separate owner approval after TEST acceptance");
         apply(dev, release);
         validate(dev, release);
         verifiedCatalog(dev, release);
@@ -306,7 +308,7 @@ public final class V2DatabaseRunner {
         verifiedCatalog(target, release);
     }
 
-    private static void rollbackAcceptance(TargetCredentials target, V2ReleaseManifest release, String filename) throws Exception {
+    static void rollbackAcceptance(TargetCredentials target, V2ReleaseManifest release, String filename) throws Exception {
         V2DatabaseSafety.require("TEST".equals(target.target().environment()), "Fixtures restricted to dedicated TEST");
         release.unchanged();
         try (Connection connection = target.open()) {
@@ -358,7 +360,7 @@ public final class V2DatabaseRunner {
         if (failure != null) { throw failure; }
     }
 
-    private static List<V2DatabaseSafety.History> history(Connection connection) throws SQLException {
+    static List<V2DatabaseSafety.History> history(Connection connection) throws SQLException {
         List<V2DatabaseSafety.History> result = new ArrayList<>();
         try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT installed_rank,version,type,script,checksum,success FROM public.flyway_schema_history ORDER BY installed_rank")) {
             while (rows.next()) { result.add(new V2DatabaseSafety.History(rows.getInt(1), rows.getString(2), rows.getString(3), rows.getString(4), (Integer) rows.getObject(5), rows.getBoolean(6))); }
@@ -383,9 +385,9 @@ public final class V2DatabaseRunner {
         try (var out = Files.newOutputStream(evidence(target), options)) { evidence.store(out, "Local prior catalog evidence; does not assert TEST acceptance or application readiness"); }
     }
 
-    private record Catalog(Map<String, String> names, String digest) { }
+    record Catalog(Map<String, String> names, String digest, Map<String, String> signatures) { }
 
-    private static Catalog catalog(Connection connection) throws Exception {
+    static Catalog catalog(Connection connection) throws Exception {
         Map<String, String> names = new TreeMap<>();
         Map<String, String> signatures = new TreeMap<>();
         try (var statement = connection.createStatement(); var rows = statement.executeQuery("""
@@ -437,7 +439,7 @@ public final class V2DatabaseRunner {
                   UNION ALL SELECT p.proowner FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
                 ) x WHERE pg_get_userbyid(owner)<>current_user
                 """)) { rows.next(); V2DatabaseSafety.require(rows.getLong(1) == 0, "Unexpected object owner"); }
-        return new Catalog(names, V2ReleaseManifest.sha(signatures.toString().getBytes(StandardCharsets.UTF_8)));
+        return new Catalog(names, V2ReleaseManifest.sha(signatures.toString().getBytes(StandardCharsets.UTF_8)), Map.copyOf(signatures));
     }
 
     /** All user object categories must be empty before first migration, including non-public schemas. */
@@ -480,7 +482,8 @@ public final class V2DatabaseRunner {
         var digest = java.security.MessageDigest.getInstance("SHA-256");
         for (String table : inventory.tables().stream().sorted().toList()) {
             // Table names come only from the immutable, approved 24-table allowlist.
-            try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT row_to_json(t)::text FROM public." + table + " t ORDER BY id")) {
+            // Fingerprint inside PostgreSQL; never transfer personal rows or password hashes to Java.
+            try (var statement = connection.createStatement(); var rows = statement.executeQuery("SELECT count(*)::text||'|'||md5(coalesce(string_agg(md5(to_jsonb(t)::text),'' ORDER BY id),'')) FROM public." + table + " t")) {
                 digest.update(table.getBytes(StandardCharsets.UTF_8));
                 while (rows.next()) {
                     byte[] row = rows.getString(1).getBytes(StandardCharsets.UTF_8);

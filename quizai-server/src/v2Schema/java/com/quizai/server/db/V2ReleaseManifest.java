@@ -42,10 +42,17 @@ final class V2ReleaseManifest {
         Properties values = new Properties();
         Map<String, String> objects = new TreeMap<>();
         List<V2DatabaseSafety.History> history = new ArrayList<>();
+        Properties applied = appliedRelease();
         values.setProperty("format", "quizai-v2-release-1");
         int rank = 0;
         for (String script : inventory.hashes().keySet()) {
             byte[] bytes = Files.readAllBytes(MIGRATIONS.resolve(script));
+            if (rank < 5) {
+                String prefix = "migration." + (rank + 1) + ".";
+                V2DatabaseSafety.require(script.equals(applied.getProperty(prefix + "script")), "Applied script identity changed");
+                bytes = appliedBytes(bytes, applied.getProperty(prefix + "sha256"));
+                V2DatabaseSafety.require(Integer.toString(flywayChecksum(bytes)).equals(applied.getProperty(prefix + "checksum")), "Applied Flyway checksum changed");
+            }
             files.put(MIGRATIONS.resolve(script).toString().replace('\\', '/'), bytes);
             rank++;
             String prefix = "migration." + rank + ".";
@@ -58,7 +65,7 @@ final class V2ReleaseManifest {
                 V2DatabaseSafety.require(old == null || old.equals(type), "Conflicting source object types");
             });
         }
-        for (String filename : List.of("v2_catalog_check.sql", "v2_transactional_acceptance.sql", "v2_negative_acceptance.sql")) {
+        for (String filename : List.of("v2_catalog_check.sql", "v2_transactional_acceptance.sql", "v2_negative_acceptance.sql", "v2_account_acceptance.sql")) {
             Path path = TEST_SQL.resolve(filename);
             files.put(path.toString().replace('\\', '/'), Files.readAllBytes(path));
         }
@@ -69,6 +76,8 @@ final class V2ReleaseManifest {
         }
         Path launcher = Path.of("Invoke-V2DatabaseDeployment.ps1");
         files.put(launcher.toString(), Files.readAllBytes(launcher));
+        Path accountLauncher = Path.of("Invoke-V6AccountUpgrade.ps1");
+        files.put(accountLauncher.toString(), Files.readAllBytes(accountLauncher));
         files.forEach((path, bytes) -> values.setProperty("source." + path, sha(bytes)));
         objects.forEach((key, type) -> values.setProperty("object." + key, type));
         return new V2ReleaseManifest(files, values, objects, history);
@@ -85,11 +94,32 @@ final class V2ReleaseManifest {
 
     static void freeze() throws Exception {
         var release = snapshot();
+        Properties applied = appliedRelease();
+        for(int i=1;i<=5;i++) for(String field:List.of("script","checksum","sha256")) {
+            String key="migration."+i+"."+field;
+            V2DatabaseSafety.require(applied.getProperty(key).equals(release.values.getProperty(key)), "Applied V1-V5 bytes differ; freeze must not conceal checkout newline drift");
+        }
         Files.createDirectories(FILE.getParent());
         // Sorted ASCII keys/values, no clock or absolute paths: repeated freezes are byte-identical.
         Files.writeString(FILE, release.canonical(), StandardCharsets.UTF_8);
         System.out.println("OFFLINE freezeRelease: " + FILE + "; SHA256=" + release.digest());
-        System.out.println("Five V2 SQL checksums and all runner/acceptance source hashes frozen; no PostgreSQL connection.");
+        System.out.println("Six V2 SQL checksums and all runner/acceptance source hashes frozen; no PostgreSQL connection.");
+    }
+
+    private static Properties appliedRelease() throws Exception {
+        byte[] archive = Files.readAllBytes(Path.of("src/v2Schema/resources/db/v2-release-v5.properties"));
+        V2DatabaseSafety.require(sha(archive).equals("ff46071dda7be0ec1a9e4cf77594351a41477e89ff12cfa7fad91ee2a6bf5543"), "Archived V5 release changed");
+        Properties result = new Properties();
+        result.load(new ByteArrayInputStream(archive));
+        return result;
+    }
+
+    /** A release copy may use the original signed LF bytes; working-copy SQL is never rewritten. */
+    static byte[] appliedBytes(byte[] checkout, String signedSha) {
+        if (sha(checkout).equals(signedSha)) return checkout.clone();
+        byte[] lf = new String(checkout, StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);
+        V2DatabaseSafety.require(sha(lf).equals(signedSha), "Applied SQL differs from signed bytes; no migration or checksum change permitted");
+        return lf;
     }
 
     static void verifyProperties(Properties frozen, V2ReleaseManifest current) {
@@ -124,7 +154,7 @@ final class V2ReleaseManifest {
             } else { Files.write(destination, bytes, java.nio.file.StandardOpenOption.CREATE_NEW); }
         }
         try (var entries = Files.list(directory)) {
-            V2DatabaseSafety.require(entries.count() == 5, "Unexpected migration snapshot entry");
+            V2DatabaseSafety.require(entries.count() == 6, "Unexpected migration snapshot entry");
         }
         return directory;
     }
@@ -156,7 +186,7 @@ final class V2ReleaseManifest {
         return (int) crc.getValue();
     }
 
-    /** Restricted parser for this five-file DDL, including PostgreSQL-generated constraint names. */
+    /** Restricted parser for this versioned DDL, including PostgreSQL-generated constraint names. */
     static Map<String, String> expectedObjects(String sql) {
         Map<String, String> objects = new TreeMap<>();
         String withoutComments = sql.replaceAll("(?m)--[^\\r\\n]*", "");

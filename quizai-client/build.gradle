@@ -73,6 +73,7 @@ tasks.register('aiLearningStudioBehaviorTest', JavaExec) {
     workingDir = rootProject.projectDir
     systemProperty 'quizai.studio.before', project.hasProperty('studioBefore')
     systemProperty 'quizai.studio.capture', project.findProperty('studioCapture') ?: 'all'
+    systemProperty 'quizai.studio.evidence-root', project.findProperty('studioEvidenceRoot') ?: 'docs/v2'
     doFirst {
         def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
         classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
@@ -105,4 +106,12 @@ tasks.register('accountVisualTest', JavaExec) {
  mainClass='com.quizai.client.ui.AccountVisual'; workingDir=rootProject.projectDir
  systemProperty 'account.phase', project.findProperty('accountPhase') ?: 'before'
  doFirst { def fx=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fx; jvmArgs '--module-path',fx.asPath,'--add-modules','javafx.controls,javafx.fxml' }
+}
+
+tasks.register('accountFlowTest', JavaExec) {
+ dependsOn tasks.named('guiSmokeClasses')
+ classpath = sourceSets.guiSmoke.runtimeClasspath
+ mainClass = 'com.quizai.client.ui.controllers.AccountFlow'
+ workingDir rootProject.projectDir
+ jvmArgs '--module-path', configurations.runtimeClasspath.filter { it.name.startsWith('javafx-') }.asPath, '--add-modules', 'javafx.controls,javafx.fxml'
 }

@@ -36,13 +36,13 @@ final class SecurityRateLimitFilter extends OncePerRequestFilter {
     }
 
     private int limit(HttpServletRequest request) {
-        if (!"POST".equals(request.getMethod())) {
+        if (!"POST".equals(request.getMethod()) && !"PATCH".equals(request.getMethod())) {
             return 0;
         }
         if (isCodeVerification(request)) return 30;
         return switch (request.getServletPath()) {
-            case "/api/auth/register" -> 5;
-            case "/api/auth/login" -> 20;
+            case "/api/v2/auth/register", "/api/auth/register" -> 5;
+            case "/api/v2/account/profile", "/api/v2/account/password", "/api/v2/auth/login", "/api/auth/login" -> 20;
             case "/api/classes/join" -> 30;
             default -> 0;
         };

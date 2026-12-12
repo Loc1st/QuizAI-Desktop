@@ -49,7 +49,7 @@ final class V2Readiness {
                              count(*) FILTER (WHERE c.contype='c') AS ck
                       FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
                       WHERE n.nspname='public' AND t.relname<>'flyway_schema_history'
-                    ) SELECT pk=24 AND fk=42 AND uq=28 AND ck=62
+                    ) SELECT pk=24 AND fk=42 AND uq=28 AND ck=64
                       AND (SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
                            WHERE n.nspname='public' AND NOT t.tgisinternal AND t.tgenabled='O')=73
                       AND (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -59,13 +59,13 @@ final class V2Readiness {
             Set<String> versions = Set.copyOf(jdbc.queryForList("SELECT version FROM public.flyway_schema_history WHERE success AND type='SQL'", String.class));
             if (!Boolean.TRUE.equals(identity) || !Boolean.TRUE.equals(schemaOwner) || !Boolean.TRUE.equals(integrityObjects)
                     || !TABLES.equals(tables) || !Integer.valueOf(0).equals(foreignOwners)
-                    || !Integer.valueOf(0).equals(unexpectedSchemas) || !Integer.valueOf(5).equals(history)
-                    || !Set.of("1", "2", "3", "4", "5").equals(versions)) {
+                    || !Integer.valueOf(0).equals(unexpectedSchemas) || !Integer.valueOf(6).equals(history)
+                    || !Set.of("1", "2", "3", "4", "5", "6").equals(versions)) {
                 throw new IllegalStateException("V2 identity/schema mismatch");
             }
             var validation = Flyway.configure().dataSource(readOnly).locations("classpath:db/migration-v2")
                     .defaultSchema("public").createSchemas(false).cleanDisabled(true).baselineOnMigrate(false).load().validateWithResult();
-            if (!validation.validationSuccessful || validation.validateCount != 5) throw new IllegalStateException("V2 checksum mismatch");
+            if (!validation.validationSuccessful || validation.validateCount != 6) throw new IllegalStateException("V2 checksum mismatch");
         } catch (SQLException failure) { throw new IllegalStateException("V2 read-only verification unavailable"); }
     }
 }

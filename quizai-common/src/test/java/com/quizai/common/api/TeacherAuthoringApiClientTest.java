@@ -27,7 +27,7 @@ class TeacherAuthoringApiClientTest {
         }finally{server.stop(0);}
     }
     @Test void teacherPreviewAllowsBoundedServerWorkAndDoesNotClaimPersistenceAfterTimeout(){
-        assertEquals(Duration.ofSeconds(60),QuizApiClient.requestTimeout("POST","/api/v2/teacher/generation/preview"));
+        assertEquals(Duration.ofSeconds(75),QuizApiClient.requestTimeout("POST","/api/v2/teacher/generation/preview"));
         assertEquals(Duration.ofSeconds(20),QuizApiClient.requestTimeout("GET","/api/v2/teacher/generation/availability"));
         assertTrue(QuizApiClient.transportFailure("POST","/api/v2/teacher/generation/preview",new java.net.http.HttpTimeoutException("fixture")).getMessage().contains("không lưu câu hỏi"));
     }

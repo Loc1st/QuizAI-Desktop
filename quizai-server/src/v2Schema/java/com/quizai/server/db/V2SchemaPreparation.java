@@ -21,7 +21,7 @@ public final class V2SchemaPreparation {
     private static final Path MIGRATIONS = Path.of("src/main/resources/db/migration-v2");
     private static final List<String> FILES = List.of("V1__v2_identity_class_catalog.sql",
             "V2__v2_documents_questions_quizzes.sql", "V3__v2_practice_and_ai.sql",
-            "V4__v2_assignments_attempts_audit.sql", "V5__v2_integrity_guards.sql");
+            "V4__v2_assignments_attempts_audit.sql", "V5__v2_integrity_guards.sql", "V6__v2_user_profile_login_identifiers.sql");
     private static final Set<String> TABLES = Set.of("users", "auth_sessions", "classes", "class_members",
             "subjects", "topics", "documents", "question_banks", "questions", "question_versions",
             "question_options", "quizzes", "quiz_questions", "practice_sessions", "practice_session_questions",
@@ -94,7 +94,7 @@ public final class V2SchemaPreparation {
         try (var files = Files.list(MIGRATIONS)) {
             actual = files.map(p -> p.getFileName().toString()).sorted().toList();
         }
-        if (!actual.equals(FILES)) { throw new IllegalArgumentException("Expected exactly the five V2 SQL files"); }
+        if (!actual.equals(FILES)) { throw new IllegalArgumentException("Expected exactly the six V2 SQL files"); }
         Set<String> tables = new LinkedHashSet<>();
         List<Integer> counts = new ArrayList<>();
         Map<String, String> hashes = new LinkedHashMap<>();
@@ -110,7 +110,7 @@ public final class V2SchemaPreparation {
             counts.add(count);
             hashes.put(filename, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
         }
-        if (!counts.equals(List.of(6, 7, 5, 6, 0)) || !tables.equals(TABLES)) {
+        if (!counts.equals(List.of(6, 7, 5, 6, 0, 0)) || !tables.equals(TABLES)) {
             throw new IllegalArgumentException("V2 must create exactly the approved 24 tables in V1-V4, none in V5");
         }
         return new Inventory(Set.copyOf(tables), List.copyOf(counts), java.util.Collections.unmodifiableMap(hashes));

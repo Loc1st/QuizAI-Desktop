@@ -269,3 +269,8 @@ Một `assignment_questions.snapshot_json` là **bản copy bất biến** của
 - [ ] Đồng ý không giữ generation job/audit score change phức tạp ở MVP.
 - [ ] Đồng ý chỉ triển khai mới trên các database `quizai_v2_test` / `quizai_v2_dev` sau phê duyệt và cấp quyền riêng.
 - [ ] Xác nhận `AI-ASSIGNED-POST-01` vẫn **ngoài MVP**, trừ khi duyệt CR bổ sung riêng.
+
+
+## TASK-011 active account schema appendix
+
+The owner-requested additive V6 retains24 business tables. Current users columns are id,email_normalized,password_hash,display_name,role,status,created_at,username_normalized?,phone_normalized?,updated_at. Existing identifiers may be NULL; new V2 registration requires both. Updated_at backfills created_at. Historical dictionary above is preserved. See task011-account-identity/SCHEMA_CHANGE.md; actual V6 deployment remains pending TEST acceptance and subsequent owner approval for DEV.

@@ -13,6 +13,10 @@ import java.util.function.Consumer;
 
 /** Global navigation only. Collapse never asks the shell to load a workspace. */
 public final class SidebarController {
+    @FXML private Label accountName;
+    public void accountUser(com.quizai.common.api.ApiModels.User user){account(user.label());accountName.setText(user.label());accountEmail.setText(user.username()==null?user.email():"@"+user.username());}
+    private Runnable onProfile=()->{};
+    public void setOnProfile(Runnable handler){onProfile=handler;}
     @FXML private VBox sidebarRoot,navigation,sidebarNote,brandText,profileText;
     @FXML private HBox brand,profile;
     @FXML private Label accountEmail,avatar;
@@ -24,7 +28,7 @@ public final class SidebarController {
     private Consumer<Screen> onNavigate=s->{};
     private Runnable onLogout=()->{};
 
-    @FXML private void initialize(){
+    @FXML private void initialize(){profile.setFocusTraversable(true);profile.setAccessibleText("Hồ sơ cá nhân");profile.setOnMouseClicked(e->onProfile.run());profile.setOnKeyPressed(e->{if(e.getCode()==javafx.scene.input.KeyCode.ENTER||e.getCode()==javafx.scene.input.KeyCode.SPACE)onProfile.run();});
         addGroup("TỔNG QUAN",Screen.OVERVIEW);
         addGroup("KHÔNG GIAN TỰ HỌC",Screen.PRACTICE,Screen.QUIZZES,Screen.DOCUMENTS,Screen.TUTOR);
         addGroup("LỚP HỌC & KIỂM TRA",Screen.CLASSES,Screen.EXAMS);
@@ -70,7 +74,7 @@ public final class SidebarController {
     public void select(Screen screen){group.selectToggle(screen==null?null:buttons.get(screen));}
     public void setSignedIn(boolean value){navigation.setDisable(!value);studentLogout.setVisible(value);studentLogout.setManaged(value);}
     public void account(String email){
-        String value=email==null?"Chưa đăng nhập":email;
+        if(accountName!=null)accountName.setText(email==null?"":email);String value=email==null?"Chưa đăng nhập":email;
         accountEmail.setText(value);accountEmail.setTooltip(new Tooltip(value));
         avatar.setText(email==null?"Q":new String(Character.toChars(Character.toUpperCase(email.codePointAt(0)))));
         avatar.setTooltip(new Tooltip(value));

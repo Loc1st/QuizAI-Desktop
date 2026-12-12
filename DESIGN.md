@@ -177,3 +177,8 @@ QUESTION BANK — OWNER APPROVED DESIGN REFERENCE V1 remains the foundation; no 
 - Typed StudentRoute optionally carries exact attemptId and initial results tab while preserving previous constructors. Document handoff selects an existing catalog ID. All shortcuts use existing guarded workflows and perform no writes merely by navigation.
 
 Source: `css/student-shell.css`, `css/student-overview.css`, `StudentOverviewComponents`, `StudentOverviewWorkspace`, `StudentOverviewModel`, Sidebar/Shell controllers. H reports: [implementation](docs/v2/task010h-student-overview-sidebar/IMPLEMENTATION_RESULTS.md), [native screenshots](docs/v2/task010h-student-overview-sidebar/SCREENSHOTS.md), [review](docs/v2/task010h-student-overview-sidebar/VISUAL_REVIEW.md). Self-review90/100; independent recommendation91/100; owner visual approval pending.
+
+
+## TASK-011 account surfaces
+
+Authentication now uses full-window native two-column purple branding and a light labeled form. Sidebar/topbar are hidden and unmanaged until authentication succeeds. Student and Teacher keep module-local FXML/controllers/CSS and role-specific native Canvas artwork. `account.css` scopes Segoe UI14, hero36/form28,46px fields,44px actions, V1 purple/white/lavender states. Profile uses an initial avatar, confirmed user data, bounded1180px two-column content and owned shield/password dialogs. No contact verification badges, disk secrets or avatar uploads. Native fixtures and screenshots live in docs/v2/task011-account-identity; owner visual approval pending.

@@ -22,3 +22,8 @@ OWNER VISUAL APPROVAL: PASS (2026-12-02, xác nhận trực tiếp của chủ d
 ## Assignment quick selection — TASK009C-FIX
 
 Owner-authorized rule (2026-12-02): chọn câu trực tiếp khi giao bài chỉ trong một môn, có thể qua nhiều chương. Đổi môn phải xác nhận bỏ lựa chọn. Muốn kết hợp nhiều môn thì dùng Tạo bộ đề và giao bộ đề đã lưu; các luồng này không bị giới hạn một môn. Đây là ràng buộc UI riêng của phương thức quick selection, không đổi REST/backend. QUESTION BANK — OWNER APPROVED DESIGN REFERENCE V1 tiếp tục là chuẩn; phần Adoption boundary ở trên ghi phạm vi lịch sử TASK009A. TASK009B/009C đã mở rộng opt-in trong các nhiệm vụ riêng; chưa áp theme toàn ứng dụng.
+
+
+## TASK-011 accounts
+
+Owner-authorized account upgrade extends V2 users within the same24 tables: full registration, username/email/Vietnamese mobile login, own profile and password change. Existing email-only accounts remain usable with optional profile completion. No OTP/recovery/contact-verification claim. Authentication/profile surfaces now adopt V1; other product areas retain their accepted designs. PostgreSQL V6 runtime acceptance and owner visual review are pending.

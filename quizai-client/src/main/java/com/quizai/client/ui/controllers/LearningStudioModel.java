@@ -73,12 +73,16 @@ public final class LearningStudioModel {
         return s==0||s==408||s>=500;
     }
     public static String error(Throwable e) {
+        String publicMessage=cause(e) instanceof ApiException a?a.getMessage():null;
+        boolean aiMessage=publicMessage!=null&&(publicMessage.startsWith("AI ")||publicMessage.startsWith("Gemini "));
         return switch(status(e)) {
-            case 400,422->"Máy chủ từ chối dữ liệu. Kiểm tra nội dung, định dạng và ngữ cảnh đã chọn.";
+            case 400->"Máy chủ từ chối dữ liệu. Kiểm tra nội dung, định dạng và ngữ cảnh đã chọn.";
+            case 422->aiMessage?publicMessage:"AI từ chối nội dung hoặc định dạng không hợp lệ. Kiểm tra yêu cầu trước khi thử lại.";
             case 403,404->"Nguồn không còn khả dụng hoặc bạn không có quyền truy cập. Hãy làm mới.";
             case 409->"Ngữ cảnh đã thay đổi hoặc thao tác đang bị giới hạn. Đọc lại trạng thái; AI không được dùng khi đang làm bài kiểm tra được giao.";
             case 413->"Dữ liệu vượt giới hạn. Kiểm tra dung lượng, số trang PDF và độ dài nội dung.";
-            case 429->"Có quá nhiều yêu cầu. Chờ một lúc trước khi thử lại.";
+            case 429->aiMessage?publicMessage:"AI đang bận hoặc đã hết hạn mức. Chờ một lúc trước khi thử lại.";
+            case 503,504->aiMessage?publicMessage:"AI hoặc máy chủ chưa sẵn sàng. Đối chiếu kết quả trước khi thử lại.";
             default->"AI hoặc máy chủ chưa sẵn sàng. Nếu yêu cầu đã gửi, cần đối chiếu kết quả trước khi thử lại.";
         };
     }

@@ -251,7 +251,7 @@ public final class DocumentWorkspace extends LearningWorkspace {
         generating=true;
         catalog.setDisable(true);
         error.setText("");
-        outcome.getChildren().setAll(loading("AI đang tạo bộ đề từ tài liệu đã chọn…"));
+        outcome.getChildren().setAll(loading("AI đang tạo bộ đề… Máy chủ tự thử kết nối/model dự phòng khi phù hợp; tối đa 60 giây."));
         list.setDisable(true);
         refresh.setDisable(true);
         generate.setText("AI đang xử lý…");

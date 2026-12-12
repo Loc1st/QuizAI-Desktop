@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -28,10 +30,12 @@ class V2DemoRunnerTest {
     @TempDir Path temporary;
     private final Path demo = Path.of("Invoke-V2MvpDemo.ps1").toAbsolutePath();
 
-    @Test void encryptedCheckpointReusesFixtureAndHoldsAnUnknownCreationOutcome() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v2/teacher/banks", "/api/v2/auth/register"})
+    void encryptedCheckpointReusesFixtureAndHoldsAnUnknownCreationOutcome(String route) throws Exception {
         AtomicInteger creations = new AtomicInteger();
         try (var fixture = new Fixture()) {
-            fixture.server.createContext("/api/v2/teacher/banks", exchange -> {
+            fixture.server.createContext(route, exchange -> {
                 creations.incrementAndGet(); exchange.getRequestBody().readAllBytes();
                 reply(exchange, 200, "{\"id\":\"same-bank\"}");
             });
@@ -39,18 +43,18 @@ class V2DemoRunnerTest {
                     $script:checkpointPath = Join-Path $env:TEMP ([Guid]::NewGuid().ToString() + '.dpapi')
                     try {
                         $script:checkpoint = [PSCustomObject]@{ Requests=@(); Password='private-fixture-value' }
-                        $one = Invoke-DemoApi 'POST' '/api/v2/teacher/banks' @{name='one'} 'offline-session-token'
+                        $one = Invoke-DemoApi 'POST' $env:FIXTURE_ROUTE @{name='one'} 'offline-session-token'
                         if ([IO.File]::ReadAllText($script:checkpointPath).Contains('private-fixture-value')) { throw 'Plaintext checkpoint' }
                         $script:checkpoint=Read-DemoCheckpoint
-                        $two = Invoke-DemoApi 'POST' '/api/v2/teacher/banks' @{name='one'} 'offline-session-token'
+                        $two = Invoke-DemoApi 'POST' $env:FIXTURE_ROUTE @{name='one'} 'offline-session-token'
                         if ($one.id -ne $two.id) { throw 'Fixture identity changed' }
                         $script:checkpoint.Requests[0].State='PENDING'
                         $held=$false
-                        try { $null=Invoke-DemoApi 'POST' '/api/v2/teacher/banks' @{name='one'} 'offline-session-token' }
+                        try { $null=Invoke-DemoApi 'POST' $env:FIXTURE_ROUTE @{name='one'} 'offline-session-token' }
                         catch { if ($_.Exception.Message -like '*HOLD*') { $held=$true } else { throw } }
                         if (-not $held) { throw 'Unknown creation was replayed' }
                     } finally { Remove-Item -LiteralPath $script:checkpointPath -ErrorAction SilentlyContinue }
-                    """, Map.of("DEMO_BASE_URL", fixture.url()));
+                    """, Map.of("DEMO_BASE_URL", fixture.url(), "FIXTURE_ROUTE", route));
             assertEquals(0, result.exitCode(), result.output());
             assertEquals(1, creations.get());
         }

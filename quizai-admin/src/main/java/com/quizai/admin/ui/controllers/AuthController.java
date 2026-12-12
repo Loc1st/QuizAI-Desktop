@@ -1,97 +1,29 @@
 package com.quizai.admin.ui.controllers;
-
-import com.quizai.common.api.ApiException;
-import com.quizai.common.api.QuizApiClient;
+import com.quizai.common.api.*;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.geometry.*;
+import javafx.scene.*;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
-
+import javafx.scene.layout.*;
+import javafx.scene.canvas.*;
+import javafx.scene.paint.Color;
 import java.util.concurrent.CompletableFuture;
 
-/** Owns only the teacher authentication form; network completion returns to the FX thread. */
 public final class AuthController {
-    @FXML private Label roleLabel;
-    @FXML private Label message;
-    @FXML private TextField email;
-    @FXML private PasswordField password;
-    @FXML private PasswordField confirmation;
-    @FXML private CheckBox registerMode;
-    @FXML private Button submit;
-    @FXML private ProgressIndicator progress;
-    @FXML private VBox fields;
-    private QuizApiClient api;
-    private Runnable onAuthenticated;
-    private boolean active = true;
-    private boolean busy;
-
-    @FXML private void initialize() {
-        registerMode.selectedProperty().addListener((value, oldValue, selected) -> updateMode());
-        updateMode();
-    }
-
-    public void configure(QuizApiClient api, Runnable onAuthenticated) {
-        this.api = api;
-        this.onAuthenticated = onAuthenticated;
-        roleLabel.setText("Vai trò: Giảng viên (TEACHER), có quyền ngay sau đăng ký. Danh tính chưa được xác minh.");
-    }
-
-    private void updateMode() {
-        confirmation.setVisible(registerMode.isSelected());
-        confirmation.setManaged(registerMode.isSelected());
-        submit.setText(registerMode.isSelected() ? "Đăng ký giảng viên" : "Đăng nhập");
-        message.setText("");
-    }
-
-    @FXML private void submit() {
-        if (busy || api == null) return;
-        String address = email.getText().trim();
-        String secret = password.getText();
-        boolean registering = registerMode.isSelected();
-        if (address.isBlank() || secret.isBlank()) {
-            message.setText("Vui lòng nhập email và mật khẩu.");
-            return;
-        }
-        if (registering && !secret.equals(confirmation.getText())) {
-            message.setText("Mật khẩu xác nhận chưa khớp.");
-            return;
-        }
-        setBusy(true);
-        message.setText(registering ? "Đang đăng ký…" : "Đang đăng nhập…");
-        CompletableFuture<?> operation = registering ? api.register(address, secret) : api.login(address, secret);
-        password.clear();
-        confirmation.clear();
-        operation.whenComplete((result, failure) -> Platform.runLater(() -> {
-            if (!active) {
-                if (!registering && failure == null) api.logout();
-                return;
-            }
-            setBusy(false);
-            if (failure != null) {
-                message.setText(friendly(failure));
-            } else if (registering) {
-                registerMode.setSelected(false);
-                message.setText("Đăng ký thành công. Nhập mật khẩu để đăng nhập.");
-                password.requestFocus();
-            } else {
-                onAuthenticated.run();
-            }
-        }));
-    }
-
-    private void setBusy(boolean value) {
-        busy = value;
-        fields.setDisable(value);
-        submit.setDisable(value);
-        registerMode.setDisable(value);
-        progress.setVisible(value);
-        progress.setManaged(value);
-    }
-
-    public void deactivate() { active = false; password.clear(); confirmation.clear(); }
-
-    static String friendly(Throwable failure) {
-        while (failure.getCause() != null && !(failure instanceof ApiException)) failure = failure.getCause();
-        return failure instanceof ApiException ? failure.getMessage() : "Thao tác chưa hoàn tất. Vui lòng thử lại.";
-    }
+ @FXML private HBox root; private QuizApiClient api;private Runnable onAuthenticated;private boolean active=true,busy,registering;
+ private final TextField identifier=new TextField(),name=new TextField(),username=new TextField(),email=new TextField(),phone=new TextField();
+ private final PasswordField password=new PasswordField(),confirmation=new PasswordField();private final Label message=new Label();private final java.util.Map<Node,Label> errors=new java.util.HashMap<>();private VBox form;private Button submit,mode;private VBox brand;
+ @FXML private void initialize(){root.getStyleClass().add("account-ui");root.getStylesheets().add(getClass().getResource("/css/account.css").toExternalForm());identifier.setPromptText("Email của bạn");password.setPromptText("Mật khẩu");identifier.setId("auth-email");password.setId("auth-password");build();root.widthProperty().addListener((p,o,n)->{brand.setPrefWidth(n.doubleValue()*.46);brand.setAlignment(n.doubleValue()>1400?Pos.CENTER:Pos.CENTER_LEFT);});}
+ public void configure(QuizApiClient api,Runnable done){this.api=api;onAuthenticated=done;}
+ private void build(){root.getChildren().clear();errors.clear();brand=new VBox(22);brand.getStyleClass().add("auth-brand");brand.setPrefWidth(530);brand.setMinWidth(360);brand.setAlignment(Pos.CENTER_LEFT);Label logo=new Label("QuizAI");logo.getStyleClass().add("brand-logo");Label title=new Label(true?"Truyền cảm hứng.\nMở lối tri thức.":"Học chủ động.\nTiến xa mỗi ngày.");title.getStyleClass().add("brand-title");title.setWrapText(true);Label body=new Label(true?"Không gian giảng dạy, xây dựng bộ đề\nvà đồng hành cùng lớp học.":"Không gian luyện tập, khám phá tài liệu\nvà học cùng trợ lý AI của bạn.");body.getStyleClass().add("brand-body");brand.getChildren().addAll(logo,art(),title,body);VBox right=new VBox();right.setAlignment(Pos.CENTER);HBox.setHgrow(right,Priority.ALWAYS);right.setMinWidth(0);form=new VBox(12);form.setMaxWidth(460);form.setPadding(new Insets(32));Label heading=new Label(registering?"Tạo tài khoản":"Chào mừng trở lại");heading.getStyleClass().add("form-title");Label context=new Label("Giảng viên · QuizAI "+(true?"Admin":"Student"));context.getStyleClass().add("account-muted");form.getChildren().addAll(heading,context);if(registering){section("Thông tin cá nhân");field("Họ và tên",name);field("Tên người dùng",username);Label rule=new Label("3–32 ký tự; bắt đầu bằng chữ, dùng chữ ASCII, số, _ hoặc dấu chấm.");rule.setWrapText(true);rule.getStyleClass().add("account-help");form.getChildren().add(rule);field("Email",email);field("Số điện thoại Việt Nam",phone);section("Bảo mật");}else field("Tên người dùng, email hoặc số điện thoại",identifier);field("Mật khẩu",reveal(password));if(registering){field("Xác nhận mật khẩu",reveal(confirmation));Label rule=new Label("Ít nhất 8 ký tự, tối đa 72 byte UTF-8.");rule.getStyleClass().add("account-help");form.getChildren().add(rule);}message.setWrapText(true);message.getStyleClass().setAll("account-error");submit=new Button(registering?"Tạo tài khoản":"Đăng nhập");submit.setId("auth-submit");submit.setMaxWidth(Double.MAX_VALUE);submit.getStyleClass().add("account-primary");submit.setDefaultButton(true);submit.setOnAction(e->submit());mode=new Button(registering?"Đã có tài khoản? Đăng nhập":"Chưa có tài khoản? Đăng ký ngay");mode.setId("auth-mode");mode.getStyleClass().add("account-link");mode.setOnAction(e->{registering=!registering;clearPasswords();message.setText("");build();});form.getChildren().addAll(message,submit,mode);ScrollPane scroll=new ScrollPane(form);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);scroll.getStyleClass().add("auth-scroll");scroll.setMaxWidth(510);right.getChildren().add(scroll);root.getChildren().addAll(brand,right);}
+ private void section(String text){Label l=new Label(text);l.getStyleClass().add("account-section");form.getChildren().add(l);}
+ private void field(String label,Node input){Label l=new Label(label);l.setLabelFor(input);Label error=new Label();error.getStyleClass().add("account-error");error.setWrapText(true);error.setManaged(false);error.setVisible(false);errors.put(input,error);form.getChildren().addAll(l,input,error);}
+ static Node reveal(PasswordField secret){TextField plain=new TextField();plain.textProperty().bindBidirectional(secret.textProperty());plain.setVisible(false);plain.setManaged(false);Button eye=new Button("Hiện");eye.setAccessibleText("Hiện hoặc ẩn mật khẩu");eye.setOnAction(e->{boolean show=!plain.isVisible();plain.setVisible(show);plain.setManaged(show);secret.setVisible(!show);secret.setManaged(!show);eye.setText(show?"Ẩn":"Hiện");});HBox row=new HBox(8,secret,plain,eye);HBox.setHgrow(secret,Priority.ALWAYS);HBox.setHgrow(plain,Priority.ALWAYS);return row;}
+ private Canvas art(){Canvas c=new Canvas(330,200);var g=c.getGraphicsContext2D();g.setFill(Color.web("#9575EE"));g.fillRoundRect(30,22,270,155,20,20);g.setFill(Color.web("#F4EEFF"));g.fillRoundRect(46,34,238,130,10,10);g.setFill(Color.web("#392080"));g.fillRoundRect(66,52,110,12,5,5);g.setFill(Color.web("#D9CCFC"));for(int i=0;i<3;i++)g.fillRoundRect(66,80+i*22,true?100:140-i*24,10,4,4);g.setFill(Color.web("#7047EB"));if(true){for(int i=0;i<4;i++)g.fillRoundRect(190+i*18,126-i*16,12,20+i*16,4,4);}else{g.fillOval(220,74,42,42);g.setStroke(Color.WHITE);g.setLineWidth(3);g.strokeLine(230,96,239,104);g.strokeLine(239,104,252,87);}g.setFill(Color.web("#E9AA49"));g.fillRoundRect(6,145,90,18,5,5);g.setFill(Color.web("#36B78B"));g.fillRoundRect(10,166,85,14,4,4);g.setFill(Color.web("#B7A2EE"));g.fillPolygon(new double[]{28,302,327,4},new double[]{178,178,192,192},4);return c;}
+ private boolean check(Node node,boolean valid,String text){Label error=errors.get(node);if(error!=null){error.setText(valid?"":text);error.setManaged(!valid);error.setVisible(!valid);}return valid;}
+ private void submit(){if(busy||api==null)return;String p=password.getText();if(registering){boolean valid=true;valid&=check(name,!name.getText().strip().isEmpty()&&name.getText().codePointCount(0,name.getText().length())<=100,"Nhập họ tên từ 1–100 ký tự.");valid&=check(username,username.getText().strip().matches("[A-Za-z][A-Za-z0-9_.]{2,31}"),"Username cần 3–32 ký tự và bắt đầu bằng chữ ASCII.");valid&=check(email,email.getText().strip().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"),"Nhập email hợp lệ.");valid&=check(phone,phone.getText().strip().matches("(?:0|\\+84)[35789][0-9 .-]{8,16}"),"Nhập số di động Việt Nam bắt đầu bằng 0 hoặc +84.");if(!valid){message.setText("Kiểm tra các trường được đánh dấu.");return;}}if(p.isBlank()||(!registering&&identifier.getText().isBlank())){message.setText("Vui lòng nhập thông tin tài khoản và mật khẩu.");return;}if(registering&&(name.getText().isBlank()||!username.getText().trim().matches("[A-Za-z][A-Za-z0-9_.]{2,31}")||!email.getText().contains("@")||phone.getText().isBlank()||p.length()<8||p.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72||!p.equals(confirmation.getText()))){message.setText("Kiểm tra họ tên, username, email, số điện thoại và xác nhận mật khẩu.");return;}busy=true;submit.setDisable(true);mode.setDisable(true);submit.setText(registering?"Đang tạo tài khoản…":"Đang đăng nhập…");boolean reg=registering;CompletableFuture<?> op=reg?api.register(name.getText(),username.getText(),email.getText(),phone.getText(),p):api.loginV2(identifier.getText(),p);clearPasswords();op.whenComplete((v,f)->Platform.runLater(()->{if(!active)return;busy=false;submit.setDisable(false);mode.setDisable(false);if(f!=null){submit.setText(reg?"Tạo tài khoản":"Đăng nhập");message.setText(friendly(f));}else if(reg){identifier.setText(username.getText());registering=false;build();message.setText("Đăng ký thành công. Nhập mật khẩu để đăng nhập.");}else onAuthenticated.run();}));}
+ private void clearPasswords(){password.clear();confirmation.clear();}
+ public void deactivate(){active=false;clearPasswords();}
+ static String friendly(Throwable f){while(f.getCause()!=null&&!(f instanceof ApiException))f=f.getCause();return f instanceof ApiException?f.getMessage():"Chưa hoàn tất. Kiểm tra kết nối và thử lại.";}
 }

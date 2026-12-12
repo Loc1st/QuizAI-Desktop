@@ -120,8 +120,8 @@ public final class ClassManagementBehavior {
     private static void respond(HttpExchange e) throws java.io.IOException {
         String path=e.getRequestURI().getPath(),method=e.getRequestMethod(),input=new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8),body="{}";int status=200;
         try {
-            if(path.equals("/api/auth/login"))body="{\"token\":\"fixture-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+OWNER+"\",\"email\":\"teacher@fixture.invalid\",\"role\":\"TEACHER\"}}";
-            else if(path.equals("/api/auth/logout"))status=204;
+            if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))body="{\"token\":\"fixture-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+OWNER+"\",\"email\":\"teacher@fixture.invalid\",\"role\":\"TEACHER\"}}";
+            else if((path.equals("/api/auth/logout")||path.equals("/api/v2/auth/logout")))status=204;
             else if(path.equals("/api/classes")&&method.equals("GET"))body=exists?"["+group(false)+"]":"[]";
             else if(path.equals("/api/classes")&&method.equals("POST")){creates.incrementAndGet();if(rejectCreate)status=422;else{exists=true;body=group(true);}}
             else if(path.equals("/api/classes/"+ID)&&method.equals("PATCH")){check(input.contains("Renamed class"),"Rename payload");name="Renamed class";body=group(false);}

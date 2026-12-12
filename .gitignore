@@ -87,3 +87,4 @@ runtime-state*.json
 *.keystore
 *.pem
 *.key
+config/quizai-local.json

@@ -130,7 +130,7 @@ class V2DatabaseSafetyTest {
                 "quizai_v2_test", "public", true, true, true, false);
     }
     private static List<V2DatabaseSafety.History> history() {
-        return java.util.stream.IntStream.rangeClosed(1, 5)
+        return java.util.stream.IntStream.rangeClosed(1, 6)
                 .mapToObj(i -> new V2DatabaseSafety.History(i, Integer.toString(i), "SQL", "V" + i + ".sql", 100 + i, true)).toList();
     }
 }

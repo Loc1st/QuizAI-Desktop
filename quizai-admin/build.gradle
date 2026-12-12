@@ -17,6 +17,20 @@ application {
     mainClass = 'com.quizai.admin.QuizAIAdminApplication'
 }
 
+tasks.register('publicationBehaviorTest', JavaExec) {
+    group = 'verification'
+    description = 'TASK012 native V6 publication popup fixtures; no database or provider access.'
+    dependsOn 'guiSmokeClasses'
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.PublicationBehavior'
+    workingDir = rootProject.projectDir
+    doFirst {
+        def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
+        jvmArgs '--module-path', fxModules.asPath, '--add-modules', 'javafx.controls,javafx.fxml,jdk.httpserver'
+    }
+}
+
 sourceSets {
     guiSmoke {
         compileClasspath += sourceSets.main.output
@@ -74,6 +88,9 @@ tasks.register('authoringWorkflowBehaviorTest', JavaExec) {
     classpath = sourceSets.guiSmoke.runtimeClasspath
     mainClass = 'com.quizai.admin.ui.AuthoringWorkflowBehavior'
     workingDir = rootProject.projectDir
+    if (providers.gradleProperty('authoringEvidenceRoot').isPresent()) {
+        systemProperty 'quizai.authoring.evidenceRoot', providers.gradleProperty('authoringEvidenceRoot').get()
+    }
     doFirst {
         def fxModules = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
         classpath = sourceSets.guiSmoke.runtimeClasspath - fxModules
@@ -130,4 +147,12 @@ tasks.register('accountVisualTest', JavaExec) {
  mainClass='com.quizai.admin.ui.AccountVisual'; workingDir=rootProject.projectDir
  systemProperty 'account.phase', project.findProperty('accountPhase') ?: 'before'
  doFirst { def fx=files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') }); classpath=sourceSets.guiSmoke.runtimeClasspath-fx; jvmArgs '--module-path',fx.asPath,'--add-modules','javafx.controls,javafx.fxml' }
+}
+
+tasks.register('accountFlowTest', JavaExec) {
+ dependsOn tasks.named('guiSmokeClasses')
+ classpath = sourceSets.guiSmoke.runtimeClasspath
+ mainClass = 'com.quizai.admin.ui.controllers.AccountFlow'
+ workingDir rootProject.projectDir
+ jvmArgs '--module-path', configurations.runtimeClasspath.filter { it.name.startsWith('javafx-') }.asPath, '--add-modules', 'javafx.controls,javafx.fxml'
 }

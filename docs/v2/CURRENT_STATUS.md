@@ -1,3 +1,37 @@
+# TASK-013 local launch checkpoint —2026-12-13
+
+Private JSON configuration, existing DPAPI HMAC auto-load, six BAT launchers and four IntelliJ Run configurations implemented. Desktop receives only the public API origin; Backend retains all V6 guards and old private-document storage path. Gemini error codes and Teacher Continue feedback fixed; discovery/fallback retained. HMAC file read locally PASS and unchanged. See [local launch](task013-ai-reliability/LOCAL_LAUNCH.md) and [verification](task013-ai-reliability/LOCAL_LAUNCH_RESULTS.md).
+
+Final full backend218/221 (same3 historical CRLF failures), Common40/40, Admin14/14, Client23/23; schema67/67/deployment26/26 and assembly PASS. Launcher14 offline guards and actual packaged Teacher/Student auth-window fixture PASS; native Teacher/Student/publication/FXML regressions PASS. REAL Gemini/PostgreSQL business acceptance remains BLOCKED: the private key/DEV/TEST password fields are still empty. No schema/migration, HMAC replacement, data change, commit or push.
+
+Earlier checkpoints and evidence follow.
+
+# TASK-013 current checkpoint —2026-12-12
+
+Gemini reliability source implemented for Teacher and Student: approved-model discovery/probes/cache/fallback, bounded retry/quota/safety/MCQ validation,2 AI operations and network outside all database transactions. Short preparation/commit phases revalidate session/source/ownership and any new exam; V6 schema/readiness/migrations/frozen release and TASK011/012 work preserved. No provider key, database or live Google call accessed; no migration, HMAC change or commit/push.
+
+Final backend212/215 with only3 historical legacy CRLF failures. Common38/38, Admin14/14, Client23/23; V6 schema67/67 and DEV deployment guards26/26; builds/assemble PASS. Native Teacher authoring/business, Student AI documents/Tutor, exam ACK/revision/submit, TASK012 popup and both smoke suites passed with localhost fixtures. Real Gemini/PostgreSQL acceptance NOT_RUN pending privately configured key/approved models/TEST setup. [Results](task013-ai-reliability/IMPLEMENTATION_RESULTS.md) · [Private configuration/startup/demo](task013-ai-reliability/DEMO_ACCEPTANCE.md) · [Model policy](task013-ai-reliability/MODEL_POLICY.md).
+
+Earlier checkpoints below retain their historical evidence and scope.
+
+# TASK-012 current checkpoint — 2026-12-12
+
+Owner revoked V7. TASK-012 retains V6: shared native publication popup in assignment cards/new drafts/results, calendar + hour/minute spinners, real close-time shortcut, server-ACK immediate confirmation and backend safety for legacy submission-mode answer release. No migration or schema/guard/frozen-release modification. Owner reports DEV V6 deployment complete; old TASK011 HOLD entries below are historical, not the current owner-reported deployment state.
+
+Offline V6 schema/operator regression, desktop build/check, common tests and native popup/results/assignment/account fixtures verified; full backend retains three historical legacy CRLF failures. Live PostgreSQL/runtime acceptance is not independently verified in TASK-012 because this process has no database/HMAC configuration. [Results](task012-publication/IMPLEMENTATION_RESULTS.md) · [Start/manual acceptance](task012-publication/RUNTIME_ACCEPTANCE.md) · [Progress](task012-publication/PROGRESS.md).
+
+# TASK-011 current account checkpoint —2026-12-11
+
+**Latest DEV preflight hotfix:** FK guard counted70 objects (42 FK+28 functions) against correct expected42. Namespace-aware V5/V6 contract validation and expected/actual diagnostics implemented; safe read-only collection retains final rejection. Signed source/TEST evidence and existing backup/receipt remain intact. No DEV migration. [Audit](task011-account-identity/V5_CONSTRAINT_COUNT_ROOT_CAUSE.md) · [Read-only command](task011-account-identity/MIGRATION_AND_DEPLOYMENT.md).
+
+**DEV deployment HOLD pending live read-only preflight.** Fixed a proven five-row history call into the frozen six-only validator. Backup/receipt preserved; bytes/SHA/TOC valid, current data freshness pending. New `-ReadOnlyPreflight` uses the deployment's exact Java guard pipeline with read-only transaction/rollback and named diagnostics. No new migration command until real PASS. [Current command and root cause](task011-account-identity/MIGRATION_AND_DEPLOYMENT.md), [audit](task011-account-identity/DEV_PREFLIGHT_ROOT_CAUSE.md). Earlier DEV-apply instructions are historical.
+
+V6/account backend, Common and native Student/Teacher authentication/profile source implemented. Previous desktop build/check, native smoke/account fixtures and TASK009/010 behavior evidence retained;66 AFTER captures inspected/refined, owner visual approval pending. DEV backup SQL42883 hotfix complete: explicit text[] comparison, safe SQLSTATE diagnostics,12/12 offline operator tests and67/67 schema guards PASS; backend assemble PASS. Last full backend tests retained three historical CRLF failures; no whole-system PASS or live DEV GUI claim.
+
+Real PostgreSQL TEST V6 migration/account integration/readiness/rollback **PASS**, owner-run evidence `.gradle/task011-v6-test/20261210T230340723/` verified. Current V6 and accepted release SHA match; TEST is not rerun or refrozen. Signed V1–V5 source/checksums remain unchanged. Official Flyway DEV adapter/private backup/Terminal-confirmed upgrade prepared; **DEV backup, migration and runtime NOT_RUN pending owner execution**. No legacy DB access, HMAC change, Gemini, commit or push. [Deployment commands](task011-account-identity/MIGRATION_AND_DEPLOYMENT.md), [results](task011-account-identity/IMPLEMENTATION_RESULTS.md), [progress](task011-account-identity/PROGRESS.md), [visual review](task011-account-identity/VISUAL_REVIEW.md).
+
+Earlier TASK009/010 evidence and source are preserved. Historical checkpoints below retain their original states.
+
 # QuizAI Desktop V2 — current checkpoint
 
 Updated: 2026-12-03. Development checkpoint, not a completed product.

@@ -45,3 +45,27 @@ subprojects {
 tasks.named('build') { dependsOn subprojects.collect { "${it.path}:build" } }
 tasks.named('check') { dependsOn subprojects.collect { "${it.path}:check" } }
 tasks.named('clean') { dependsOn subprojects.collect { "${it.path}:clean" } }
+
+// IDE Run configurations use the same launcher as the root BAT files.
+// Prepare artifacts in this Gradle invocation; never nest a Gradle build under its own lock.
+['Backend', 'Teacher', 'Student', 'All'].each { component ->
+    tasks.register("local${component}", Exec) {
+        group = 'application'
+        description = "Start local QuizAI ${component} with the private local configuration."
+        if (component in ['Backend', 'All']) dependsOn ':quizai-server:bootJar'
+        if (component in ['Teacher', 'All']) dependsOn ':quizai-admin:installDist'
+        if (component in ['Student', 'All']) dependsOn ':quizai-client:installDist'
+        workingDir rootProject.projectDir
+        commandLine 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+                '-File', rootProject.file('scripts/Start-QuizAiLocal.ps1').absolutePath,
+                '-Action', component, '-Prepared'
+    }
+}
+
+tasks.register('localLauncherTest', Exec) {
+    group = 'verification'
+    description = 'Offline PowerShell5.1 launcher regression; mock child launch, no DB/provider.'
+    onlyIf { System.getProperty('os.name').toLowerCase().contains('windows') }
+    commandLine 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', rootProject.file('scripts/Test-QuizAiLocalLauncher.ps1').absolutePath
+}

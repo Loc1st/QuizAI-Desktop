@@ -23,6 +23,9 @@ public final class TeacherWorkspaceController extends AsyncController {
     @javafx.fxml.FXML private FlowPane assignmentFooter;
     private VBox cachedAssignmentForm;
     private TeacherAnalyticsWorkspace analytics;
+    private PublicationDialog publicationDialog;
+    private boolean publicationBusy;
+    private final Set<UUID> uncertainReleases=new HashSet<>();
     private TeacherOverviewWorkspace overview;
     private UUID analyticsClassId,analyticsAssignmentId;
     private TeacherOverviewWorkspace.Destination overviewNavigation;
@@ -35,7 +38,7 @@ public final class TeacherWorkspaceController extends AsyncController {
     public boolean confirmLeave(){
         if(overview!=null)return true;
         if(analytics!=null)return analytics.confirmLeave();
-        if(isBusy()){feedback.setText("Chờ yêu cầu hoàn tất trước khi rời trang.");return false;}
+        if(isBusy()||publicationBusy){feedback.setText("Chờ yêu cầu hoàn tất trước khi rời trang.");return false;}
         if(!showAssignmentForm)return true;
         Alert a=new Alert(Alert.AlertType.CONFIRMATION,"Nội dung giao bài chưa lưu. Rời trang sẽ mất nội dung đang nhập.",ButtonType.CANCEL,ButtonType.OK);if(screen==Screen.ASSIGN)styleAssignmentDialog(a,"Rời trang giao bài","Rời trang");return a.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK;
     }
@@ -122,7 +125,7 @@ public final class TeacherWorkspaceController extends AsyncController {
     }
 
     private void loadAssignments() {
-        run(()->api.listClasses().thenCompose(c->{classes=c;return v2.quizzes();}).thenCompose(q->{quizzes=q;return v2.assignments();}),a->{assignments=a;renderAssignments();});
+        run(()->api.listClasses().thenCompose(c->{classes=c;return v2.quizzes();}).thenCompose(q->{quizzes=q;return v2.assignments();}),a->{assignments=a;uncertainReleases.clear();renderAssignments();});
     }
     private void renderAssignments() {
         assignmentFooter.setVisible(false);assignmentFooter.setManaged(false);
@@ -139,10 +142,10 @@ public final class TeacherWorkspaceController extends AsyncController {
         for(Assignment a:assignments){
             VBox detail=new VBox(8);
             VBox box=card(label(a.title(),"section-title"),label(("PUBLISHED".equals(a.status())?"Đã giao":"Bản nháp")+" · "+date(a.opensAt())+" → "+date(a.closesAt())+" · "+a.durationMinutes()+" phút · "+a.maxAttempts()+" lượt","caption"),
-                    label("Điểm: "+date(a.scoreReleaseAt())+" · Đáp án: "+date(a.answerReleaseAt())+" · "+a.answerReleaseMode(),"caption"));
+                    label(PublicationDialog.summary(a),"caption"));
             HBox actions=row(button("Xem kết quả",()->run(()->v2.results(a.id()),results->renderResults(detail,results))));
             if("DRAFT".equals(a.status()))actions.getChildren().add(button("Giao bài / đóng băng đề",()->{if(confirmPublish(a.title()))run(()->v2.publish(a.id()),v->{loadAssignments();feedback.setText("PUBLISHED".equals(v.status())?"Đã giao bài theo xác nhận máy chủ.":"Máy chủ vẫn giữ bài ở trạng thái bản nháp.");});}));
-            actions.getChildren().add(button("Công bố điểm / đáp án",()->detail.getChildren().setAll(releaseForm(a))));
+            actions.getChildren().add(publicationButton(a));
             box.getChildren().addAll(actions,detail);workspace.getChildren().add(box);
         }
     }
@@ -163,8 +166,8 @@ public final class TeacherWorkspaceController extends AsyncController {
             var filtered=assignments.stream().filter(a->a.title().toLowerCase(Locale.ROOT).contains(search.getText().strip().toLowerCase(Locale.ROOT))).filter(a->group.getValue()==null||group.getValue().id().equals(a.classId())).filter(a->status.getValue().equals("Tất cả")||status.getValue().equals(assignmentState(a))).toList();
             if(filtered.isEmpty()){VBox empty=new VBox(16,assignmentIcon(80),label(assignments.isEmpty()?"Chưa có bài kiểm tra nào":"Không tìm thấy bài kiểm tra","section-title"),label(assignments.isEmpty()?"Chọn một bộ đề và thiết lập lịch làm bài để giao cho lớp.":"Thử xóa từ khóa hoặc thay đổi bộ lọc.","muted"),assignments.isEmpty()?assignmentPrimary("Giao bài kiểm tra đầu tiên",()->create.fire()):button("Xóa bộ lọc",()->{search.clear();group.setValue(null);status.setValue("Tất cả");}));empty.setAlignment(javafx.geometry.Pos.CENTER);empty.getStyleClass().addAll("card","assignment-empty");rows.getChildren().add(empty);}
             for(Assignment a:filtered){VBox detail=new VBox(8);Label badge=label(assignmentState(a),"qa-badge");badge.setWrapText(false);badge.getStyleClass().add("PUBLISHED".equals(a.status())?"qa-easy":"qa-medium");
-                VBox info=new VBox(8,label(a.title(),"section-title"),label(className(a.classId())+" · "+date(a.opensAt())+" → "+date(a.closesAt()),"muted"),label(a.durationMinutes()+" phút · "+a.maxAttempts()+" lượt","muted"),label("Điểm: "+date(a.scoreReleaseAt())+" · Đáp án: "+date(a.answerReleaseAt())+"\n"+releaseDescription(a.answerReleaseMode()),"caption"));info.setMinWidth(0);
-                VBox actions=new VBox(8,button("Xem kết quả",()->run(()->v2.results(a.id()),r->renderResults(detail,r))),button("Công bố điểm / đáp án",()->detail.getChildren().setAll(releaseForm(a))));actions.setMinWidth(200);
+                VBox info=new VBox(8,label(a.title(),"section-title"),label(className(a.classId())+" · "+date(a.opensAt())+" → "+date(a.closesAt()),"muted"),label(a.durationMinutes()+" phút · "+a.maxAttempts()+" lượt","muted"),label(PublicationDialog.summary(a),"caption"));info.setMinWidth(0);
+                VBox actions=new VBox(8,button("Xem kết quả",()->run(()->v2.results(a.id()),r->renderResults(detail,r))),publicationButton(a));actions.setMinWidth(200);
                 if("DRAFT".equals(a.status()))actions.getChildren().add(assignmentPrimary("Giao bài / đóng băng đề",()->{if(confirmPublish(a.title()))run(()->v2.publish(a.id()),v->loadAssignments());}));
                 GridPane row=new GridPane();row.setMinWidth(0);row.setHgap(16);ColumnConstraints icon=new ColumnConstraints(48),text=new ColumnConstraints(),controls=new ColumnConstraints(210);text.setHgrow(Priority.ALWAYS);text.setMinWidth(120);row.getColumnConstraints().setAll(icon,text,controls);row.add(assignmentIcon(48),0,0);row.add(info,1,0);row.add(new VBox(12,badge,actions),2,0);VBox card=card(row,detail);rows.getChildren().add(card);
             }
@@ -204,11 +207,13 @@ public final class TeacherWorkspaceController extends AsyncController {
         TextField score=field("Công bố điểm: yyyy-MM-dd HH:mm (để trống: giữ kín)");TextField answers=field("Công bố đáp án: yyyy-MM-dd HH:mm (để trống: giữ kín)");
         ComboBox<String> mode=releaseMode("AFTER_ASSIGNMENT_CLOSE");
         mode.setId("teacher-assignment-release-mode");
+        boolean[] followClosingTime={true};
+        score.setText(closes.getText());answers.setText(closes.getText());
+        closes.textProperty().addListener((p,o,n)->{if(followClosingTime[0]){score.setText(n);answers.setText(n);}});
         VBox recipients=new VBox(8);Map<UUID,CheckBox> selectedStudents=new LinkedHashMap<>();
         CheckBox all=new CheckBox("Giao cho tất cả thành viên hiện tại");all.setSelected(true);
         group.setOnAction(e->{recipients.getChildren().clear();selectedStudents.clear();recipientCount.setText("Đang tải thành viên…");if(group.getValue()!=null)run(()->api.listMembers(group.getValue().id()),members->{for(Member member:members){CheckBox choice=new CheckBox(member.email());selectedStudents.put(member.studentId(),choice);recipients.getChildren().add(choice);}recipientCount.setText(members.size()+" thành viên hiện tại; số người nhận được kiểm tra trước khi giao.");recipients.setDisable(all.isSelected());});});
         all.setOnAction(e->recipients.setDisable(all.isSelected()));recipients.visibleProperty().bind(all.selectedProperty().not());recipients.managedProperty().bind(all.selectedProperty().not());
-        TitledPane advanced=new TitledPane("Nâng cao — công bố điểm và đáp án độc lập",new VBox(8,label("Để trống để giữ kín. Thời gian theo múi giờ địa phương.","caption"),score,answers,mode));advanced.setExpanded(false);
         Button publishReview=assignmentPrimary("Xác nhận giao bài",()->{
                     if(uncertain[0]){feedback.setText("Kết quả yêu cầu trước chưa rõ. Kiểm tra danh sách bài giao / bộ đề trước khi tạo lại.");return;}
                     if(title.getText().isBlank()||group.getValue()==null||(quiz.getValue()==null&&chosen.isEmpty())){feedback.setText("Nhập tên, chọn lớp và bộ đề hoặc câu hỏi.");return;}
@@ -239,7 +244,13 @@ public final class TeacherWorkspaceController extends AsyncController {
         VBox summary=new VBox(12);summary.setMaxHeight(Region.USE_PREF_SIZE);GridPane.setValignment(summary,javafx.geometry.VPos.TOP);summary.getStyleClass().add("card");
         Runnable updateSummary=()->{int number=all.isSelected()?selectedStudents.size():(int)selectedStudents.values().stream().filter(CheckBox::isSelected).count();summary.getChildren().setAll(label("Tóm tắt bài giao","section-title"),label(title.getText().isBlank()?"Chưa nhập tên bài kiểm tra":title.getText(),"small-heading"),label(quiz.getValue()==null?"Câu đã chọn: "+chosen.size():quiz.getValue().title()+" · "+quiz.getValue().questionVersionIds().size()+" câu","muted"),label((group.getValue()==null?"Chưa chọn lớp":group.getValue().name())+" · "+number+" người nhận","muted"),label(opens.getText()+" → "+closes.getText(),"muted"),label(duration.getValue()+" phút / lượt · "+maximum.getValue()+" lượt","muted"),label("Điểm: "+(score.getText().isBlank()?"Giữ kín":score.getText())+"\nĐáp án: "+(answers.getText().isBlank()?"Giữ kín":answers.getText())+"\n"+releaseDescription(mode.getValue()),"muted"));};
         for(TextField f:List.of(title,opens,closes,score,answers))f.textProperty().addListener((p,o,n)->updateSummary.run());group.valueProperty().addListener((p,o,n)->updateSummary.run());quiz.valueProperty().addListener((p,o,n)->updateSummary.run());all.selectedProperty().addListener((p,o,n)->updateSummary.run());recipientCount.textProperty().addListener((p,o,n)->{selectedStudents.values().forEach(c->c.selectedProperty().addListener((x,y,z)->updateSummary.run()));updateSummary.run();});duration.valueProperty().addListener((p,o,n)->updateSummary.run());maximum.valueProperty().addListener((p,o,n)->updateSummary.run());mode.valueProperty().addListener((p,o,n)->updateSummary.run());updateSummary.run();
-        VBox settings=new VBox(16,card(label("Lớp và người nhận","section-title"),title,group,all,recipientCount,recipients),card(label("Thời gian làm bài","section-title"),label("Giờ địa phương: "+ZoneId.systemDefault(),"caption"),new FlowPane(12,8,timeInput("Mở bài",opens),timeInput("Đóng bài",closes)),new FlowPane(12,8,row(label("Phút / lượt","muted"),duration),row(label("Số lượt tối đa","muted"),maximum))),card(label("Công bố kết quả","section-title"),new FlowPane(12,8,timeInput("Công bố điểm (để trống: giữ kín)",score),timeInput("Công bố đáp án (để trống: giữ kín)",answers)),mode,label("Nếu công bố đáp án khi còn lượt làm, sinh viên có thể xem đáp án trước lượt tiếp theo.","caption")));
+        VBox settings=new VBox(16,card(label("Lớp và người nhận","section-title"),title,group,all,recipientCount,recipients),card(label("Thời gian làm bài","section-title"),label("Giờ địa phương: "+ZoneId.systemDefault(),"caption"),new FlowPane(12,8,timeInput("Mở bài",opens),timeInput("Đóng bài",closes)),new FlowPane(12,8,row(label("Phút / lượt","muted"),duration),row(label("Số lượt tối đa","muted"),maximum))),card(label("Công bố kết quả","section-title"),label("Lịch mặc định: điểm và đáp án vào giờ kết thúc bài. Điểm chỉ hiển thị sau khi có kết quả chấm hợp lệ.","muted"),button("Cài đặt công bố",()->{
+            try{
+                publicationDialog=PublicationDialog.draft(workspace.getScene().getWindow(),title.getText().isBlank()?"Bài kiểm tra mới":title.getText(),Instant.parse(parseTime(closes.getText())),new PublicationDialog.Schedule(score.getText().isBlank()?null:Instant.parse(parseTime(score.getText())),answers.getText().isBlank()?null:Instant.parse(parseTime(answers.getText())),mode.getValue()),schedule->{
+                    followClosingTime[0]=false;score.setText(schedule.score()==null?"":localInput(schedule.score()));answers.setText(schedule.answers()==null?"":localInput(schedule.answers()));mode.setValue(schedule.mode());
+                });publicationDialog.show();
+            }catch(RuntimeException invalid){feedback.setText("Chọn giờ kết thúc bài hợp lệ trước khi cài đặt công bố.");}
+        })));
         GridPane setup=new GridPane();setup.setHgap(16);setup.setVgap(16);settings.setMinWidth(0);summary.setMinWidth(0);Runnable arrange=()->{setup.getChildren().clear();setup.getColumnConstraints().clear();boolean wide=workspace.getWidth()>850;ColumnConstraints left=new ColumnConstraints();left.setPercentWidth(wide?65:100);setup.getColumnConstraints().add(left);if(wide){ColumnConstraints right=new ColumnConstraints();right.setPercentWidth(35);setup.getColumnConstraints().add(right);}setup.add(settings,0,0);setup.add(summary,wide?1:0,wide?0:1);};workspace.widthProperty().addListener((p,o,n)->arrange.run());arrange.run();
         ListView<Quiz> quizList=new ListView<>();quizList.setId("assignment-quiz-list");quizList.setPrefHeight(330);quizList.setMinWidth(0);
         quizList.setPlaceholder(label("Không có bộ đề phù hợp. Thử xóa từ khóa hoặc tạo và duyệt bộ đề trước khi giao.","muted"));
@@ -368,14 +379,17 @@ public final class TeacherWorkspaceController extends AsyncController {
         Button primary=(Button)dialog.getDialogPane().lookupButton(ButtonType.OK);primary.setText(action);primary.getStyleClass().add("qa-primary");
     }
     private boolean confirmPublish(String title){Alert a=new Alert(Alert.AlertType.CONFIRMATION,"Giao bài “"+title+"” cho người nhận của bản nháp?",ButtonType.CANCEL,ButtonType.OK);if(screen==Screen.ASSIGN)styleAssignmentDialog(a,"Xác nhận giao bản nháp","Xác nhận giao bài");return a.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK;}
-    private VBox releaseForm(Assignment a) {
-        TextField score=field("Công bố điểm: yyyy-MM-dd HH:mm");TextField answer=field("Công bố đáp án: yyyy-MM-dd HH:mm");
-        if(a.scoreReleaseAt()!=null)score.setText(localInput(a.scoreReleaseAt()));if(a.answerReleaseAt()!=null)answer.setText(localInput(a.answerReleaseAt()));
-        ComboBox<String> mode=releaseMode(a.answerReleaseMode());
-        return card(label("Lịch công bố (giờ địa phương)","section-title"),timeInput("Điểm",score),timeInput("Đáp án",answer),mode,button("Lưu lịch công bố",()->{
-            try{Map<String,Object> body=new LinkedHashMap<>();body.put("scoreReleaseAt",optionalTime(score.getText()));body.put("answerReleaseAt",optionalTime(answer.getText()));body.put("answerReleaseMode",mode.getValue());run(()->v2.releases(a.id(),body),value->loadAssignments());}
-            catch(RuntimeException error){feedback.setText("Thời gian chưa hợp lệ.");}
-        }));
+    private Button publicationButton(Assignment a){
+        Button button=button("Cài đặt công bố",()->{
+            if(publicationBusy||uncertainReleases.contains(a.id()))return;
+            publicationDialog=new PublicationDialog(workspace.getScene().getWindow(),a,className(a.classId()),
+                body->v2.releases(a.id(),body),ack->{
+                    assignments=assignments.stream().map(item->item.id().equals(ack.id())?ack:item).toList();
+                    renderAssignments();feedback.setText("Đã lưu thiết lập công bố theo xác nhận máy chủ.");
+                },onExpired,value->publicationBusy=value,()->{uncertainReleases.add(a.id());renderAssignments();});
+            publicationDialog.show();
+        });
+        button.setDisable(uncertainReleases.contains(a.id()));return button;
     }
     private void renderResults(VBox host,List<StudentResult> results) {
         host.getChildren().clear();if(results.isEmpty())host.getChildren().add(label("Chưa có người nhận bài.","muted"));
@@ -392,6 +406,6 @@ public final class TeacherWorkspaceController extends AsyncController {
     private static String parseTime(String value){return LocalDateTime.parse(value.trim().replace(' ','T')).atZone(ZoneId.systemDefault()).toInstant().toString();}
     private static String optionalTime(String value){return value.isBlank()?null:parseTime(value);}
     private static String score(BigDecimal value){return value==null?"Chưa có điểm":value.multiply(BigDecimal.TEN).stripTrailingZeros().toPlainString()+" / 10";}
-    @Override public void close(){if(overview!=null)overview.close();if(analytics!=null)analytics.close();super.close();}
+    @Override public void close(){if(publicationDialog!=null)publicationDialog.dispose();if(overview!=null)overview.close();if(analytics!=null)analytics.close();super.close();}
 
 }

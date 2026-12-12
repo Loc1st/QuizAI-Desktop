@@ -10,6 +10,16 @@ import java.util.*;
 final class McqValidator {
     record Option(String text, boolean correct) { }
     record Question(String stem, List<Option> options) { }
+    static Map<String,Object> schema(){
+        var option=Map.of("type","object","required",List.of("text","correct"),"additionalProperties",false,
+            "properties",Map.of("text",Map.of("type","string"),"correct",Map.of("type","boolean")));
+        var question=Map.of("type","object","required",List.of("stem","options"),"additionalProperties",false,
+            "properties",Map.of("stem",Map.of("type","string"),"options",Map.of("type","array","items",option)));
+        // Provider array bounds expand nested grammar states and can reject a valid MCQ
+        // shape with HTTP400. Counts/option limits remain enforced by parse() and questions().
+        return Map.of("type","object","required",List.of("questions"),"additionalProperties",false,
+            "properties",Map.of("questions",Map.of("type","array","items",question)));
+    }
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
@@ -26,7 +36,7 @@ final class McqValidator {
             for (JsonNode question : questions) {
                 fields(question, Set.of("stem", "options"));
                 String stem = text(question.path("stem"), 4000);
-                if (!stems.add(stem.toLowerCase(Locale.ROOT))) throw invalid();
+                if (!stems.add(stem.replaceAll("\\s+"," ").toLowerCase(Locale.ROOT))) throw invalid();
                 JsonNode options = question.path("options");
                 if (!options.isArray() || options.size() < 2 || options.size() > 6) throw invalid();
                 var parsedOptions = new ArrayList<Option>();
@@ -35,7 +45,7 @@ final class McqValidator {
                 for (JsonNode option : options) {
                     fields(option, Set.of("text", "correct"));
                     String label = text(option.path("text"), 2000);
-                    if (!optionTexts.add(label.toLowerCase(Locale.ROOT)) || !option.path("correct").isBoolean()) throw invalid();
+                    if (!optionTexts.add(label.replaceAll("\\s+"," ").toLowerCase(Locale.ROOT)) || !option.path("correct").isBoolean()) throw invalid();
                     boolean isCorrect = option.path("correct").booleanValue();
                     if (isCorrect) correct++;
                     parsedOptions.add(new Option(label, isCorrect));

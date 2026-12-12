@@ -8,6 +8,8 @@ import java.util.regex.Pattern;
 /** Canonical V2 identity namespaces; no ownership verification is implied. */
 public final class AccountPolicy {
     private AccountPolicy() { }
+    private record EmailValue(@jakarta.validation.constraints.Email String value) { }
+    private static final jakarta.validation.Validator EMAIL_VALIDATOR = jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
     public record Identifier(String kind, String value) { }
     public static String username(String raw) {
         String value = raw == null ? "" : raw.strip().toLowerCase(Locale.ROOT);
@@ -24,7 +26,7 @@ public final class AccountPolicy {
     }
     public static String email(String raw) {
         String value = raw == null ? "" : raw.strip().toLowerCase(Locale.ROOT);
-        if (value.length() > 254 || !Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matcher(value).matches()) throw invalid("Email không hợp lệ.");
+        if (value.length() > 254 || !EMAIL_VALIDATOR.validate(new EmailValue(value)).isEmpty() || !Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matcher(value).matches()) throw invalid("Email không hợp lệ.");
         return value;
     }
     public static String displayName(String raw) {

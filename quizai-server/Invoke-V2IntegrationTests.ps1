@@ -24,8 +24,15 @@ try {
     if ([string]::IsNullOrWhiteSpace($env:QUIZAI_V2_TEST_DB_PASSWORD) -or $env:QUIZAI_V2_TEST_DB_PASSWORD.Contains('${')) { throw 'V2 TEST password missing or unresolved; value withheld' }
     # Fresh Gradle invocation inherits this process environment. Do not pass secrets via -P/-D or command arguments.
     Write-Host 'Running real V2 TEST integration; identity/schema/checksum before fixtures, rollback required. DEV variables are not needed.'
-    & (Join-Path $repository 'gradlew.bat') -p $repository :quizai-server:v2IntegrationTest --no-daemon --rerun-tasks --console=plain
-    if ($LASTEXITCODE -ne 0) { throw 'V2 PostgreSQL integration FAILED; inspect integrationTest XML for the guard/stage code; do not repair/reset' }
+    $previousPreference=$ErrorActionPreference
+    try {
+        # PowerShell5.1 surfaces javac notes on stderr as NativeCommandError. The
+        # Gradle process exit code, not a compiler warning, determines test failure.
+        $ErrorActionPreference='Continue'
+        & (Join-Path $repository 'gradlew.bat') -p $repository :quizai-server:v2IntegrationTest --no-daemon --rerun-tasks --console=plain
+        $gradleExit=$LASTEXITCODE
+    } finally { $ErrorActionPreference=$previousPreference }
+    if ($gradleExit -ne 0) { throw 'V2 PostgreSQL integration FAILED; inspect integrationTest XML for the guard/stage code; do not repair/reset' }
 } finally {
     foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name,$saved[$name],'Process') }
 }

@@ -15,7 +15,9 @@ import java.util.UUID;
 public class AiController {
     private final GenerationService generation;
     private final TutorService tutor;
-    public AiController(GenerationService generation, TutorService tutor) { this.generation = generation; this.tutor = tutor; }
+    private final GeminiClient gemini;
+    public AiController(GenerationService generation, TutorService tutor,GeminiClient gemini) { this.generation = generation; this.tutor = tutor;this.gemini=gemini; }
+    @GetMapping("/status") public ResponseEntity<GeminiClient.Status> status(@AuthenticationPrincipal SessionPrincipal actor){StudyAccess.authenticated(actor);return ok(gemini.status());}
     @PostMapping("/generate") public ResponseEntity<StudyDtos.Generated> generate(@AuthenticationPrincipal SessionPrincipal actor, @RequestBody StudyDtos.Generate request) { return ok(generation.generate(actor, request)); }
     @PostMapping("/conversations") public ResponseEntity<StudyDtos.Conversation> create(@AuthenticationPrincipal SessionPrincipal actor, @RequestBody StudyDtos.ConversationRequest request) { return ok(tutor.create(actor, request)); }
     @GetMapping("/conversations") public ResponseEntity<List<StudyDtos.Conversation>> conversations(@AuthenticationPrincipal SessionPrincipal actor) { return ok(tutor.list(actor)); }

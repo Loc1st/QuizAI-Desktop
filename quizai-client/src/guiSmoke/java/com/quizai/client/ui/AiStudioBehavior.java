@@ -494,7 +494,8 @@ public final class AiStudioBehavior {
         return javafx.stage.Screen.getPrimary().getVisualBounds();
     }
     static Path folder(String name)throws Exception {
-        Path p=Path.of("docs/v2",name.startsWith("tutor")?"task010d-ai-tutor":"task010c-learning-documents",BEFORE?"before":"after");
+        String evidence=System.getProperty("quizai.studio.evidence-root","docs/v2");
+        Path p=Path.of(evidence,name.startsWith("tutor")?"task010d-ai-tutor":"task010c-learning-documents",BEFORE?"before":"after");
         Files.createDirectories(p);
         return p;
     }
@@ -552,8 +553,8 @@ public final class AiStudioBehavior {
                     status=reject;
                     out=m("message","fixture rejection");
                 }
-                else if(path.equals("/api/auth/login"))out=m("token","fixture","expiresAt","2099-01-01T00:00:00Z","user",m("id",id(1),"email","student@fixture.invalid","role","STUDENT"));
-                else if(path.equals("/api/auth/logout")||path.equals("/api/v2/student/assignments"))out=List.of();
+                else if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))out=m("token","fixture","expiresAt","2099-01-01T00:00:00Z","user",m("id",id(1),"email","student@fixture.invalid","role","STUDENT"));
+                else if((path.equals("/api/auth/logout")||path.equals("/api/v2/auth/logout"))||path.equals("/api/v2/student/assignments"))out=List.of();
                 else if(path.equals("/api/classes/joined")&&method.equals("GET"))out=List.of();
                 else if(path.equals("/api/v2/documents")&&method.equals("GET")) {
                     List<Object> docs=new ArrayList<>();

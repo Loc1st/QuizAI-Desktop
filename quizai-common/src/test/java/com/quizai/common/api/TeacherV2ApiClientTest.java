@@ -57,6 +57,21 @@ class TeacherV2ApiClientTest {
         assertEquals("Bearer teacher-memory-token", authorization.get());
     }
 
+    @Test void publicationAckRetainsIndependentBackendStatesAndServerClockFlags() {
+        AtomicReference<String> request=new AtomicReference<>();
+        server.createContext("/api/v2/teacher/assignments/"+ID+"/releases",e->{
+            request.set(new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));
+            reply(e,200,"""
+                {"id":"%s","classId":"%s","quizId":"%s","title":"Fixture","opensAt":"2026-12-12T01:00:00Z","closesAt":"2026-12-12T02:00:00Z","durationMinutes":30,"maxAttempts":2,"status":"PUBLISHED","scoreReleaseAt":"2026-12-12T03:00:00Z","answerReleaseAt":null,"answerReleaseMode":"AFTER_ASSIGNMENT_CLOSE","release":{"serverTime":"2026-12-12T03:00:00Z","scoreState":"PUBLISHED","answerState":"HIDDEN","scoreLocked":true,"answerLocked":false,"canPublishScore":false,"canPublishAnswers":true}}
+                """.formatted(ID,ID,ID));
+        });
+        var ack=api.releases(ID,java.util.Map.of("publishScoreNow",true,"publishAnswersNow",false,"answerReleaseMode","AFTER_ASSIGNMENT_CLOSE")).join();
+        assertTrue(request.get().contains("\"publishScoreNow\":true"));
+        assertEquals("PUBLISHED",ack.release().scoreState());assertEquals("HIDDEN",ack.release().answerState());
+        assertTrue(ack.release().scoreLocked());assertFalse(ack.release().answerLocked());assertTrue(ack.release().canPublishAnswers());
+        assertNull(ack.answerReleaseAt());assertEquals(java.time.Instant.parse("2026-12-12T03:00:00Z"),ack.release().serverTime());
+    }
+
     @Test void forbiddenHistoryPropagatesFailureInsteadOfAnEmptyHistory() {
         historyStatus = 403;
         var error = assertThrows(CompletionException.class, () -> api.versions(ID).join());

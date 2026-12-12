@@ -114,7 +114,7 @@ public final class QuizBuilderBehavior {
         String path=x.getRequestURI().getPath(),method=x.getRequestMethod(),out="[]";int status=200;
         String input=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);
         try {
-            if(path.equals("/api/auth/login"))out="{\"token\":\"fixture\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+BANK+"\",\"email\":\"teacher@fixture.invalid\",\"role\":\"TEACHER\"}}";
+            if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))out="{\"token\":\"fixture\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+BANK+"\",\"email\":\"teacher@fixture.invalid\",\"role\":\"TEACHER\"}}";
             else if(path.endsWith("/banks")){if(method.equals("POST")){bankExists=true;out=bank();}else out=bankExists?"["+bank()+"]":"[]";}
             else if(path.endsWith("/approve")){approved=true;out=path.contains(OTHER)?question(OTHER,3,"APPROVED"):question(wrongApproval?DRAFT:NEW,2,"APPROVED");}
             else if(path.endsWith("/versions")&&method.equals("POST")){check(input.contains("Edited version"),"UX11 edit payload");out=question(OTHER,3,"DRAFT");}

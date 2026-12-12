@@ -29,10 +29,21 @@ public final class ExamDtos {
                                     Instant closesAt, Integer durationMinutes, Integer maxAttempts,
                                     Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode,
                                     List<UUID> studentIds) {}
-    public record ReleasesRequest(Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode) {}
+    public record ReleasesRequest(Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode,
+                                  boolean publishScoreNow, boolean publishAnswersNow) {
+        public ReleasesRequest(Instant score, Instant answers, String mode) { this(score,answers,mode,false,false); }
+    }
+    public record ReleaseStatus(Instant serverTime, String scoreState, String answerState,
+                                boolean scoreLocked, boolean answerLocked,
+                                boolean canPublishScore, boolean canPublishAnswers) {}
     public record Assignment(UUID id, UUID classId, UUID quizId, String title, Instant opensAt,
                              Instant closesAt, int durationMinutes, int maxAttempts, String status,
-                             Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode) {}
+                             Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode, ReleaseStatus release) {
+        public Assignment(UUID id, UUID classId, UUID quizId, String title, Instant opensAt, Instant closesAt,
+                          int durationMinutes, int maxAttempts, String status, Instant score, Instant answers, String mode) {
+            this(id,classId,quizId,title,opensAt,closesAt,durationMinutes,maxAttempts,status,score,answers,mode,null);
+        }
+    }
     public record StudentAssignment(UUID id, UUID recipientId, UUID classId, String title,
                                     Instant opensAt, Instant closesAt, int durationMinutes, int maxAttempts,
                                     int attemptsUsed, boolean canStart, UUID activeAttemptId,

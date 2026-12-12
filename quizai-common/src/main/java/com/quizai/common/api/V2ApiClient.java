@@ -113,8 +113,11 @@ public final class V2ApiClient {
     }
     private Quiz quiz(JsonNode n) { return new Quiz(id(n,"id"),str(n,"title"),str(n,"status"),array(n.path("questionVersionIds"),v -> UUID.fromString(v.asText()))); }
     private Assignment assignment(JsonNode n) {
+        JsonNode r=n.path("release");
+        ReleaseStatus release=r.isObject()?new ReleaseStatus(time(r,"serverTime"),str(r,"scoreState"),str(r,"answerState"),
+                r.path("scoreLocked").asBoolean(),r.path("answerLocked").asBoolean(),r.path("canPublishScore").asBoolean(),r.path("canPublishAnswers").asBoolean()):null;
         return new Assignment(id(n,"id"),id(n,"classId"),id(n,"quizId"),str(n,"title"),time(n,"opensAt"),time(n,"closesAt"),
-                integer(n,"durationMinutes"),integer(n,"maxAttempts"),str(n,"status"),time(n,"scoreReleaseAt"),time(n,"answerReleaseAt"),str(n,"answerReleaseMode"));
+                integer(n,"durationMinutes"),integer(n,"maxAttempts"),str(n,"status"),time(n,"scoreReleaseAt"),time(n,"answerReleaseAt"),str(n,"answerReleaseMode"),release);
     }
     private Attempt parseAttempt(JsonNode n) {
         return new Attempt(id(n,"id"),id(n,"assignmentId"),integer(n,"attemptNo"),str(n,"status"),time(n,"startedAt"),time(n,"deadlineAt"),

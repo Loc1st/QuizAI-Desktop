@@ -103,10 +103,10 @@ class QuizApiClientTest {
         assertDoesNotThrow(() -> new QuizApiClient(URI.create("https://example.com"), "TEACHER"));
     }
 
-    @Test void onlyBoundedGeminiWriteRoutesUseFortyFiveSeconds() {
+    @Test void onlyBoundedGeminiWriteRoutesUseSeventyFiveSeconds() {
         String messages="/api/v2/ai/conversations/"+ID+"/messages";
-        assertEquals(Duration.ofSeconds(45),QuizApiClient.requestTimeout("POST","/api/v2/ai/generate"));
-        assertEquals(Duration.ofSeconds(45),QuizApiClient.requestTimeout("POST",messages));
+        assertEquals(Duration.ofSeconds(75),QuizApiClient.requestTimeout("POST","/api/v2/ai/generate"));
+        assertEquals(Duration.ofSeconds(75),QuizApiClient.requestTimeout("POST",messages));
         assertEquals(Duration.ofSeconds(20),QuizApiClient.requestTimeout("GET",messages));
         assertEquals(Duration.ofSeconds(20),QuizApiClient.requestTimeout("POST","/api/v2/ai/conversations"));
         assertEquals(Duration.ofSeconds(20),QuizApiClient.requestTimeout("POST","/api/v2/student/attempts/"+ID+"/submit"));

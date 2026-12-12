@@ -3,89 +3,46 @@ package com.quizai.server.v2.ai;
 import com.quizai.server.web.ApiException;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.nio.charset.StandardCharsets;
+import java.net.*;
+import java.net.http.*;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
-/** Local HTTP fixture only: this test is not live Gemini acceptance. */
+/** The same HTTP client now discovers/probes rather than trusting a pinned model. Offline only. */
 class GeminiClientTest {
-    @Test void sendsKeyOnlyInHeaderAndParsesCompletedCandidate() throws Exception {
-        var received = new AtomicReference<String>();
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", exchange -> {
-            received.set(exchange.getRequestURI() + "|" + exchange.getRequestHeaders().getFirst("x-goog-api-key") + "|" + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] payload = "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"answer\"}]}}]}".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, payload.length);
-            exchange.getResponseBody().write(payload);
-            exchange.close();
-        });
-        server.start();
-        try {
-            var client = new GeminiClient(HttpClient.newHttpClient(), URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"), "unit-test-key", "test-model", Duration.ofSeconds(2));
-            assertEquals("answer", client.generate("context", false));
-            assertTrue(received.get().startsWith("/test-model:generateContent|unit-test-key|"));
-            assertFalse(received.get().substring(received.get().lastIndexOf('|') + 1).contains("unit-test-key"));
-        } finally { server.stop(0); }
+    @Test void sendsKeyOnlyInHeaderAndParsesCompletedCandidate()throws Exception{
+        try(var f=new GeminiReliabilityTest.Fixture()){
+            assertEquals("answer",f.client().generate("context",false));assertTrue(f.headerOK);assertFalse(f.urlContainsKey);assertEquals(1,f.probes.get());
+        }
     }
-
-    @Test void disabledConfigurationAndBlockedOutputAreClearSanitizedFailures() {
-        var client = new GeminiClient(HttpClient.newHttpClient(), URI.create("https://generativelanguage.googleapis.com/v1beta/models/"), "", "test-model", Duration.ofSeconds(1));
-        assertEquals(503, assertThrows(ApiException.class, () -> client.generate("private content", false)).status());
-        assertThrows(ApiException.class, () -> GeminiClient.parseResponse("{\"candidates\":[{\"finishReason\":\"SAFETY\"}]}"));
-        assertThrows(ApiException.class, () -> GeminiClient.parseResponse("{\"candidates\":[{\"finishReason\":\"MAX_TOKENS\",\"content\":{\"parts\":[{\"text\":\"truncated\"}]}}]}"));
+    @Test void disabledConfigurationAndBlockedOutputAreClearSanitizedFailures(){
+        var client=new GeminiClient(HttpClient.newHttpClient(),URI.create("https://example.invalid/models/"),"","gemini-test-flash",Duration.ofSeconds(1));
+        assertEquals(503,assertThrows(ApiException.class,()->client.generate("private content",false)).status());
+        assertEquals(422,assertThrows(ApiException.class,()->GeminiClient.parseResponse("{\"candidates\":[{\"finishReason\":\"SAFETY\"}]}" )).status());
+        assertEquals(502,assertThrows(ApiException.class,()->GeminiClient.parseResponse("{\"candidates\":[{\"finishReason\":\"MAX_TOKENS\",\"content\":{\"parts\":[{\"text\":\"truncated\"}]}}]}" )).status());
     }
-
-    @Test void stalledProviderIsBoundedAndErrorNeverEchoesPrivateContext() throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", exchange -> {
-            try { Thread.sleep(300); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-            exchange.close();
-        });
-        server.start();
-        try {
-            var client = new GeminiClient(HttpClient.newHttpClient(), URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/"), "test-secret", "test-model", Duration.ofMillis(50));
-            ApiException failure = assertThrows(ApiException.class, () -> client.generate("private-content", false));
-            assertEquals(504, failure.status());
-            assertFalse(failure.getMessage().contains("test-secret"));
-            assertFalse(failure.getMessage().contains("private-content"));
-        } finally { server.stop(0); }
+    @Test void stalledProviderIsBoundedAndErrorNeverEchoesPrivateContext()throws Exception{
+        HttpServer s=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        s.createContext("/",x->{try{Thread.sleep(300);}catch(InterruptedException e){Thread.currentThread().interrupt();}x.close();});s.start();
+        try{var client=new GeminiClient(HttpClient.newHttpClient(),URI.create("http://127.0.0.1:"+s.getAddress().getPort()+"/models/"),"test-secret","gemini-test-flash",Duration.ofMillis(50));
+            var e=assertThrows(ApiException.class,()->client.generate("private-content",false));assertEquals(504,e.status());assertFalse(e.getMessage().contains("test-secret"));assertFalse(e.getMessage().contains("private-content"));
+        }finally{s.stop(0);}
     }
-
-    @Test void httpClientTimeoutCompletionAlsoMapsToGatewayTimeout() {
-        HttpClient http = mock(HttpClient.class);
-        when(http.sendAsync(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any()))
-                .thenReturn(CompletableFuture.failedFuture(new HttpTimeoutException("secret-provider-detail")));
-        var client = new GeminiClient(http, URI.create("https://generativelanguage.googleapis.com/v1beta/models/"), "unit-secret", "test-model", Duration.ofSeconds(1));
-        ApiException failure = assertThrows(ApiException.class, () -> client.generate("private-context", false));
-        assertEquals(504, failure.status());
-        assertFalse(failure.getMessage().contains("secret-provider-detail"));
+    @Test void httpClientTimeoutCompletionAlsoMapsToGatewayTimeout(){
+        HttpClient http=mock(HttpClient.class);when(http.sendAsync(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenReturn(CompletableFuture.failedFuture(new HttpTimeoutException("secret-provider-detail")));
+        var client=new GeminiClient(http,URI.create("https://example.invalid/models/"),"unit-secret","gemini-test-flash",Duration.ofSeconds(1));
+        var e=assertThrows(ApiException.class,()->client.generate("private-context",false));assertEquals(504,e.status());assertFalse(e.getMessage().contains("secret-provider-detail"));
     }
-
-    @Test void previewCallerBudgetCanShortenButNeverExtendTheProviderTimeout() {
-        HttpClient http=mock(HttpClient.class);
-        @SuppressWarnings("unchecked") HttpResponse<byte[]> response=mock(HttpResponse.class);
-        when(response.statusCode()).thenReturn(200);
-        when(response.body()).thenReturn("{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"answer\"}]}}]}".getBytes(StandardCharsets.UTF_8));
-        when(http.sendAsync(any(HttpRequest.class),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenReturn(CompletableFuture.completedFuture(response));
-        var client=new GeminiClient(http,URI.create("https://example.invalid/"),"fixture-key","fixture-model",Duration.ofSeconds(2));
-        assertEquals("answer",client.generate("context",true,Duration.ofMillis(100)));
-        assertEquals("answer",client.generate("context",true,Duration.ofSeconds(30)));
-        var requests=org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
-        org.mockito.Mockito.verify(http,org.mockito.Mockito.times(2)).sendAsync(requests.capture(),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
-        assertEquals(Duration.ofMillis(100),requests.getAllValues().getFirst().timeout().orElseThrow());
-        assertEquals(Duration.ofSeconds(2),requests.getAllValues().getLast().timeout().orElseThrow());
-        assertEquals(504,assertThrows(ApiException.class,()->client.generate("context",true,Duration.ZERO)).status());
+    @Test void callerBudgetBoundsDiscoveryAndCannotExtendPerCallTimeout()throws Exception{
+        try(var f=new GeminiReliabilityTest.Fixture()){
+            HttpClient real=HttpClient.newHttpClient(),http=spy(real);
+            var client=new GeminiClient(http,f.endpoint,"secret-key",GeminiReliabilityTest.A,Duration.ofSeconds(2));
+            assertEquals("answer",client.generate("context",false,Duration.ofSeconds(5)));
+            var requests=org.mockito.ArgumentCaptor.forClass(HttpRequest.class);verify(http,atLeast(3)).sendAsync(requests.capture(),org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
+            assertTrue(requests.getAllValues().stream().allMatch(r->r.timeout().orElseThrow().compareTo(Duration.ofSeconds(2))<=0));
+            assertEquals(504,assertThrows(ApiException.class,()->client.generate("context",true,Duration.ZERO)).status());
+        }
     }
 }

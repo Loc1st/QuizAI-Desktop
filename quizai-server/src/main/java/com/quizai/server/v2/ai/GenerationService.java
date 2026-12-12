@@ -5,7 +5,6 @@ import com.quizai.server.web.ApiException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 
@@ -16,12 +15,13 @@ public class GenerationService {
     private final DocumentService documents;
     private final AssignedExamAiGuard guard;
     private final GeminiClient gemini;
+    private final AiTransactions tx;
 
-    public GenerationService(JdbcTemplate jdbc, DocumentService documents, AssignedExamAiGuard guard, GeminiClient gemini) {
-        this.jdbc = jdbc; this.documents = documents; this.guard = guard; this.gemini = gemini;
+    public GenerationService(JdbcTemplate jdbc, DocumentService documents, AssignedExamAiGuard guard, GeminiClient gemini,AiTransactions tx) {
+        this.jdbc = jdbc; this.documents = documents; this.guard = guard; this.gemini = gemini;this.tx=tx;
     }
 
-    @Transactional(timeout = 35, isolation = Isolation.READ_COMMITTED)
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NEVER)
     public StudyDtos.Generated generate(SessionPrincipal actor, StudyDtos.Generate request) {
         StudyAccess.authenticated(actor);
         if (request == null || request.documentId() == null || request.count() < 1 || request.count() > 20) {
@@ -32,8 +32,11 @@ public class GenerationService {
         if (!Set.of("EASY", "MEDIUM", "HARD").contains(difficulty)) throw new ApiException(400, "Invalid difficulty");
         if ("STUDENT".equals(actor.role()) && request.bankId() != null) throw new ApiException(403, "Student questions are private");
         if ("TEACHER".equals(actor.role()) && request.bankId() == null) throw new ApiException(400, "Select an owned teacher question bank");
-        var source = documents.ownedSource(actor, request.documentId());
-        guard.lockAndCheck(actor);
+        return gemini.operation(1,()->{
+        record Snapshot(DocumentService.Source source,String text,long epoch){}
+        Snapshot snapshot=tx.shortWork(()->{
+        tx.session(actor);guard.lockAndCheck(actor);
+        var source=documents.ownedSource(actor,request.documentId());
         if (request.bankId() != null && !exists("SELECT EXISTS(SELECT 1 FROM question_banks WHERE id=? AND owner_teacher_id=? AND archived_at IS NULL)", request.bankId(), actor.userId())) {
             throw StudyAccess.missing();
         }
@@ -41,11 +44,20 @@ public class GenerationService {
         if (request.topicId() != null && (request.subjectId() == null || !exists("SELECT EXISTS(SELECT 1 FROM topics WHERE id=? AND subject_id=? AND active)", request.topicId(), request.subjectId()))) {
             throw new ApiException(400, "Topic must belong to the selected subject");
         }
+        return new Snapshot(source,documents.text(actor,source),guard.epoch(actor));
+        });
+        var source=snapshot.source();
         String prompt = "Generate exactly " + request.count() + " multiple choice study questions at " + difficulty + " difficulty from the document below. "
                 + "Use the document language. Every question needs 2 to 6 distinct options and exactly one correct=true. "
                 + "Return a JSON object ONLY in this exact shape: {\"questions\":[{\"stem\":\"question\",\"options\":[{\"text\":\"option\",\"correct\":true},{\"text\":\"option\",\"correct\":false}]}]}. "
-                + "Do not add explanations, markdown or other fields. Document data follows:\n<document>\n" + documents.text(actor, source) + "\n</document>";
-        var questions = McqValidator.parse(gemini.generate(prompt, true), request.count());
+                + "Do not add explanations, markdown or other fields. Document data follows:\n<document>\n" + snapshot.text() + "\n</document>";
+        var questions=gemini.questions(prompt,request.count(),0,java.time.Duration.ofSeconds(60));
+        return tx.shortWork(()->{
+        tx.session(actor);guard.unchanged(actor,snapshot.epoch());
+        if(!source.equals(documents.ownedSource(actor,request.documentId()))||!snapshot.text().equals(documents.text(actor,source)))throw new ApiException(409,"Nguồn tài liệu đã thay đổi; kết quả AI không được lưu.");
+        if(request.bankId()!=null&&!exists("SELECT EXISTS(SELECT 1 FROM question_banks WHERE id=? AND owner_teacher_id=? AND archived_at IS NULL)",request.bankId(),actor.userId()))throw StudyAccess.missing();
+        if(request.subjectId()!=null&&!exists("SELECT EXISTS(SELECT 1 FROM subjects WHERE id=? AND active)",request.subjectId()))throw new ApiException(409,"Môn học đã thay đổi.");
+        if(request.topicId()!=null&&!exists("SELECT EXISTS(SELECT 1 FROM topics WHERE id=? AND subject_id=? AND active)",request.topicId(),request.subjectId()))throw new ApiException(409,"Chương học đã thay đổi.");
         UUID quizId = UUID.randomUUID();
         jdbc.update("INSERT INTO quizzes(id,owner_id,kind,title) VALUES(?,?,?,?)", quizId, actor.userId(),
                 "STUDENT".equals(actor.role()) ? "PRACTICE" : "TEACHER_QUIZ", title);
@@ -65,6 +77,8 @@ public class GenerationService {
             versionIds.add(versionId);
         }
         return new StudyDtos.Generated(quizId, List.copyOf(versionIds));
+        });
+        });
     }
 
     private boolean exists(String query, Object... args) { return Boolean.TRUE.equals(jdbc.queryForObject(query, Boolean.class, args)); }

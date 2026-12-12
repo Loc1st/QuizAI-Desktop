@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="QuizAI Full System" type="GradleRunConfiguration" factoryName="Gradle">
+    <ExternalSystemSettings>
+      <option name="externalProjectPath" value="$PROJECT_DIR$" />
+      <option name="externalSystemIdString" value="GRADLE" />
+      <option name="taskNames"><list><option value="localAll" /></list></option>
+      <option name="scriptParameters" value="--offline --console=plain --no-daemon --no-configuration-cache" />
+    </ExternalSystemSettings>
+    <method v="2" />
+  </configuration>
+</component>

@@ -112,43 +112,43 @@ public final class AnalyticsDashboardBehavior {
     private static void captureTable(String directory,String name)throws Exception{captureBottom=true;try{capture(directory,name);}finally{captureBottom=false;fx(()->{((ScrollPane)root.lookup("#analytics-scroll")).setVvalue(0);return null;});}}
     private static DialogPane dialog(){return Window.getWindows().stream().filter(Window::isShowing).map(w->w.getScene().getRoot()).filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElse(null);}
     private static void publication()throws Exception{
-        fx(()->{Platform.runLater(()->buttonOrNull("Công bố điểm / đáp án").fire());return null;});await(()->dialog()!=null,"release dialog");
+        fx(()->{Platform.runLater(()->buttonOrNull("Cài đặt công bố").fire());return null;});await(()->dialog()!=null,"release dialog");
         fixture.holdRelease=true;
-        fx(()->{DialogPane pane=dialog();((DatePicker)pane.lookup("#results-release-score-date")).setValue(LocalDate.of(2098,4,5));((TextField)pane.lookup("#results-release-score-time")).setText("11:30");((ComboBox<String>)pane.lookup("#results-release-mode")).setValue("AFTER_VALID_SUBMISSION");nodes(pane,Button.class).stream().filter(b->b.getText().equals("Lưu lịch công bố")).findFirst().orElseThrow().fire();return null;});
+        fx(()->{DialogPane pane=dialog();((ComboBox<?>)pane.lookup("#results-release-score-choice")).getSelectionModel().select(3);((DatePicker)pane.lookup("#results-release-score-date")).setValue(LocalDate.of(2098,4,5));((Spinner<Integer>)pane.lookup("#results-release-score-hour")).getValueFactory().setValue(11);((Spinner<Integer>)pane.lookup("#results-release-score-minute")).getValueFactory().setValue(30);nodes(pane,Button.class).stream().filter(b->b.getText().equals("Lưu thiết lập")).findFirst().orElseThrow().fire();return null;});
         await(()->fixture.releaseWrites==1,"release PUT sent");check(fx(()->dialog()!=null&&nodes(dialog(),ProgressIndicator.class).stream().anyMatch(Node::isVisible)),"No success/close before ACK");
-        fx(()->{snapshotDialog(dialog(),"publication-pending");return null;});fixture.holdRelease=false;await(()->dialog()==null&&labels().contains("Đã lưu lịch công bố"),"release ACK");
+        fx(()->{snapshotDialog(dialog(),"publication-pending");return null;});fixture.holdRelease=false;await(()->dialog()==null&&labels().contains("Đã lưu thiết lập công bố"),"release ACK");
         check(jsonField(fixture.releaseBody,"scoreReleaseAt").equals("2098-04-05T04:30:00Z")&&jsonField(fixture.releaseBody,"answerReleaseAt")==null,"Score UTC conversion and independent private answers");
-        check("AFTER_VALID_SUBMISSION".equals(jsonField(fixture.releaseBody,"answerReleaseMode")),"Release mode preserved through translated UI");
+        check("AFTER_ASSIGNMENT_CLOSE".equals(jsonField(fixture.releaseBody,"answerReleaseMode")),"Release mode preserved through translated UI");
     }
     private static void snapshotDialog(DialogPane pane,String name)throws Exception{
         pane.applyCss();pane.layout();var snap=pane.getScene().snapshot(null);BufferedImage png=new BufferedImage((int)snap.getWidth(),(int)snap.getHeight(),BufferedImage.TYPE_INT_ARGB);
         for(int y=0;y<png.getHeight();y++)for(int x=0;x<png.getWidth();x++)png.setRGB(x,y,snap.getPixelReader().getArgb(x,y));
-        ImageIO.write(png,"png",Path.of("docs/v2/task009d-results/after/"+name+".png").toFile());
+        ImageIO.write(png,"png",Path.of("build/task012/"+name+".png").toFile());
     }
-    private static Button releaseSave(){return nodes(dialog(),Button.class).stream().filter(b->b.getText().equals("Lưu lịch công bố")).findFirst().orElseThrow();}
+    private static Button releaseSave(){return nodes(dialog(),Button.class).stream().filter(b->b.getText().equals("Lưu thiết lập")).findFirst().orElseThrow();}
     private static void publicationFailures()throws Exception{
         fixture.releaseStatus=409;
-        fx(()->{Platform.runLater(()->buttonOrNull("Công bố điểm / đáp án").fire());return null;});await(()->dialog()!=null,"release rejection dialog");
+        fx(()->{Platform.runLater(()->buttonOrNull("Cài đặt công bố").fire());return null;});await(()->dialog()!=null,"release rejection dialog");
         fx(()->{
-            ((DatePicker)dialog().lookup("#results-release-score-date")).getEditor().setText("31/02/2098");releaseSave().fire();
-            check(fixture.releaseWrites==1&&nodes(dialog(),Label.class).stream().anyMatch(l->l.getText().contains("Nhập ngày và giờ")),"Invalid calendar date never writes");
-            ((DatePicker)dialog().lookup("#results-release-score-date")).getEditor().setText("05/04/2098");
+            ((ComboBox<?>)dialog().lookup("#results-release-score-choice")).getSelectionModel().select(3);((DatePicker)dialog().lookup("#results-release-score-date")).setValue(null);releaseSave().fire();
+            check(fixture.releaseWrites==1&&nodes(dialog(),Label.class).stream().anyMatch(l->l.getText().contains("Chọn ngày công bố")),"Missing calendar date never writes; manual date entry is disabled");
+            ((DatePicker)dialog().lookup("#results-release-score-date")).setValue(LocalDate.of(2098,4,5));((ComboBox<?>)dialog().lookup("#results-release-answer-choice")).getSelectionModel().select(3);
             ((DatePicker)dialog().lookup("#results-release-answer-date")).setValue(LocalDate.of(2098,4,6));
-            ((TextField)dialog().lookup("#results-release-answer-time")).setText("12:45");releaseSave().fire();return null;
+            ((Spinner<Integer>)dialog().lookup("#results-release-answer-hour")).getValueFactory().setValue(12);((Spinner<Integer>)dialog().lookup("#results-release-answer-minute")).getValueFactory().setValue(45);releaseSave().fire();return null;
         });
         await(()->fixture.releaseWrites==2&&dialog()!=null&&!releaseSave().isDisabled(),"backend non-retract rejection");
         fx(()->{
-            check(((TextField)dialog().lookup("#results-release-answer-time")).getText().equals("12:45"),"Rejected release retains independent editor values");
+            check(((Spinner<Integer>)dialog().lookup("#results-release-answer-hour")).getValue()==12&&((Spinner<Integer>)dialog().lookup("#results-release-answer-minute")).getValue()==45,"Rejected release retains independent editor values");
             snapshotDialog(dialog(),"publication-rejected");((Button)dialog().lookupButton(ButtonType.CANCEL)).fire();return null;
         });
         fixture.releaseStatus=503;
-        fx(()->{Platform.runLater(()->buttonOrNull("Công bố điểm / đáp án").fire());return null;});await(()->dialog()!=null,"unknown release dialog");
+        fx(()->{Platform.runLater(()->buttonOrNull("Cài đặt công bố").fire());return null;});await(()->dialog()!=null,"unknown release dialog");
         fx(()->{releaseSave().fire();return null;});
         await(()->fixture.releaseWrites==3&&dialog()!=null&&nodes(dialog(),Label.class).stream().anyMatch(l->l.getText().contains("Chưa rõ kết quả lưu")),"unknown release outcome");
         fx(()->{check(releaseSave().isDisabled(),"Unknown PUT cannot be blindly retried");snapshotDialog(dialog(),"publication-unknown");((Button)dialog().lookupButton(ButtonType.CANCEL)).fire();return null;});
-        check(fx(()->buttonOrNull("Công bố điểm / đáp án").isDisabled()),"Closing an uncertain release cannot reopen a stale editor");
+        check(fx(()->buttonOrNull("Cài đặt công bố").isDisabled()),"Closing an uncertain release cannot reopen a stale editor");
         fixture.releaseStatus=0;click("Làm mới");await(()->!busy()&&root.lookup("#results-table")!=null,"reconcile through GET");
-        check(fx(()->!buttonOrNull("Công bố điểm / đáp án").isDisabled()),"Fresh assignment GET unlocks release editing");
+        check(fx(()->!buttonOrNull("Cài đặt công bố").isDisabled()),"Fresh assignment GET unlocks release editing");
     }
 
     private static void open(Screen screen)throws Exception{
@@ -156,7 +156,7 @@ public final class AnalyticsDashboardBehavior {
             if(controller!=null)controller.close();if(stage!=null)stage.close();
             FXMLLoader surface=new FXMLLoader(AnalyticsDashboardBehavior.class.getResource("/fxml/workspace.fxml"));
             Parent content=surface.load();controller=surface.getController();
-            FXMLLoader shell=new FXMLLoader(AnalyticsDashboardBehavior.class.getResource("/fxml/shell.fxml"));root=shell.load();
+            FXMLLoader shell=new FXMLLoader(AnalyticsDashboardBehavior.class.getResource("/fxml/shell.fxml"));root=shell.load();for(String chromeId:java.util.List.of("sidebar","businessTopbar")){javafx.scene.Node chrome=(javafx.scene.Node)shell.getNamespace().get(chromeId);chrome.setVisible(true);chrome.setManaged(true);}
             ((javafx.scene.layout.StackPane)shell.getNamespace().get("contentHost")).getChildren().setAll(content);
             ((Label)shell.getNamespace().get("pageTitle")).setText("Giảng dạy");
             ((Label)shell.getNamespace().get("sessionLabel")).setText("HTTP fixture · kiểm thử");
@@ -175,7 +175,7 @@ public final class AnalyticsDashboardBehavior {
                 if(captureBottom){((ScrollPane)root.lookup("#analytics-scroll")).setVvalue(1);root.layout();}
                 var snap=stage.getScene().snapshot(null);BufferedImage png=new BufferedImage((int)snap.getWidth(),(int)snap.getHeight(),BufferedImage.TYPE_INT_ARGB);
                 for(int y=0;y<png.getHeight();y++)for(int x=0;x<png.getWidth();x++)png.setRGB(x,y,snap.getPixelReader().getArgb(x,y));
-                Path folder=Path.of("docs","v2",directory,BEFORE?"before":"after");Files.createDirectories(folder);
+                Path folder=Path.of("build","task012",directory,BEFORE?"before":"after");Files.createDirectories(folder);
                 ImageIO.write(png,"png",folder.resolve(name+"-"+size[0]+"x"+size[1]+".png").toFile());
                 check(stage.isShowing(),"Native Stage at capture");
                 Node workspace=root.lookup("#analytics-content");
@@ -217,7 +217,7 @@ public final class AnalyticsDashboardBehavior {
             String path=x.getRequestURI().getPath(),method=x.getRequestMethod();
             String body=new String(x.getRequestBody().readAllBytes(),StandardCharsets.UTF_8);Object out;int status=200;
             try{
-                if(path.equals("/api/auth/login"))out=map("token","analytics-fixture","expiresAt","2099-01-01T00:00:00Z","user",map("id",id(50),"email","teacher@fixture.invalid","role","TEACHER"));
+                if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))out=map("token","analytics-fixture","expiresAt","2099-01-01T00:00:00Z","user",map("id",id(50),"email","teacher@fixture.invalid","role","TEACHER"));
                 else{
                     check("Bearer analytics-fixture".equals(x.getRequestHeaders().getFirst("Authorization")),"Authenticated aggregate read");
                     if(path.equals("/api/classes"))out=noClasses?List.of():List.of(map("id",CLASS,"teacherId",id(50),"name","Lập trình Java — K23","status","ACTIVE","joinEnabled",true),map("id",OTHER,"teacherId",id(50),"name","Cơ sở dữ liệu — K24","status","ACTIVE","joinEnabled",true));

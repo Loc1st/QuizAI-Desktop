@@ -62,7 +62,7 @@ public final class TeacherAnalyticsWorkspace extends StackPane implements AutoCl
         scroll.setId("analytics-scroll");scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         refresh=button(learning?"Làm mới thống kê":"Làm mới",()->{if(learning&&classes.getValue()!=null)loadLearning();else loadCatalog();});
         refresh.setGraphic(icon("clock"));
-        release=primary("Công bố điểm / đáp án",this::publication);release.setDisable(true);
+        release=primary("Cài đặt công bố",this::publication);release.setDisable(true);
         Label title=label(learning?"Thống kê học tập":"Kết quả kiểm tra","qa-page-title");
         Label description=label(learning?"Theo dõi hoạt động luyện tập đã hoàn thành của thành viên trong lớp.":"Theo dõi điểm cao nhất và lịch sử lượt làm của từng bài kiểm tra.","qa-secondary");
         VBox heading=new VBox(4,title,description);heading.setMinWidth(0);HBox.setHgrow(heading,Priority.ALWAYS);
@@ -180,6 +180,7 @@ public final class TeacherAnalyticsWorkspace extends StackPane implements AutoCl
         Results stats=results(resultSnapshot);
         Label scope=label(loadedAssignment.title()+" · "+className(loadedAssignment.classId())+" · KPI và biểu đồ tính trên toàn bộ người nhận.","qa-secondary");
         scope.setId("results-scope");
+        Label publicationState=label(PublicationDialog.summary(loadedAssignment),"qa-secondary");publicationState.setId("results-publication-state");
         TilePane kpis=kpis(kpi("Tổng người nhận",String.valueOf(stats.recipients()),"Người được giao bài",BLUE,"users","results-kpi-recipients"),
                 kpi("Đã có điểm",String.valueOf(stats.graded()),"Điểm hợp lệ, gồm điểm 0",GREEN,"check","results-kpi-graded"),
                 kpi("Điểm trung bình",stats.average()==null?"Chưa có điểm":number(score10(stats.average()),2),"Thang 10 · chỉ người có điểm",PURPLE,"chart","results-kpi-average"),
@@ -189,7 +190,7 @@ public final class TeacherAnalyticsWorkspace extends StackPane implements AutoCl
                 List.of(new Slice("Đã có điểm hợp lệ",stats.graded(),GREEN),new Slice("Chưa có điểm",stats.recipients()-stats.graded(),NEUTRAL)),
                 stats.graded()+"/"+stats.recipients(),"đã có điểm");coverage.setId("results-donut");
         Panels charts=new Panels(distribution,coverage,850,.60);
-        content.getChildren().setAll(scope,kpis,charts,resultTable());
+        content.getChildren().setAll(scope,publicationState,kpis,charts,resultTable());
         if(stats.recipients()==0)message.setText("Bài kiểm tra chưa có người nhận trong kết quả máy chủ.");
     }
     private VBox resultTable(){
@@ -334,67 +335,17 @@ public final class TeacherAnalyticsWorkspace extends StackPane implements AutoCl
     }
 
     private void publication(){
-        if(loadedAssignment==null||writing||readBusy||uncertainReleases.contains(loadedAssignment.id()))return;Assignment original=loadedAssignment;
-        releaseDialog=new Dialog<>();Dialog<Void> dialog=releaseDialog;dialog.initOwner(getScene().getWindow());dialog.setTitle("Công bố điểm và đáp án");dialog.setHeaderText("Công bố điểm và đáp án");
-        dialog.getDialogPane().getStyleClass().addAll("qa-design","analytics-workspace","analytics-dialog");
-        for(String css:List.of("quizai-design.css","analytics.css"))dialog.getDialogPane().getStylesheets().add(getClass().getResource("/css/"+css).toExternalForm());
-        DateTimeInput score=new DateTimeInput("Lịch công bố điểm",original.scoreReleaseAt(),"results-release-score");
-        DateTimeInput answers=new DateTimeInput("Lịch công bố đáp án",original.answerReleaseAt(),"results-release-answer");
-        ComboBox<String> mode=new ComboBox<>();mode.setId("results-release-mode");mode.getItems().setAll("AFTER_VALID_SUBMISSION","AFTER_ASSIGNMENT_CLOSE");mode.setValue(original.answerReleaseMode());mode.setConverter(converter(TeacherAnalyticsWorkspace::releaseName));mode.setMaxWidth(Double.MAX_VALUE);
-        Label notice=label("Để trống từng lịch để giữ kín. Điểm và đáp án độc lập. Máy chủ không cho thu hồi hoặc dời nội dung đã khả dụng.","qa-secondary");
-        notice.setPrefWidth(540);notice.setMinHeight(Region.USE_PREF_SIZE);
-        Label feedback=label("","qa-status");ProgressIndicator pending=new ProgressIndicator();pending.setMaxSize(22,22);pending.setVisible(false);pending.setManaged(false);
-        feedback.setMaxWidth(Double.MAX_VALUE);feedback.setMinHeight(Region.USE_PREF_SIZE);HBox.setHgrow(feedback,Priority.ALWAYS);
-        VBox fields=new VBox(12,label(original.title(),"qa-section-title"),notice,score.box,answers.box,label("Điều kiện công bố đáp án","analytics-row-title"),mode,label("Giờ địa phương: "+ZoneId.systemDefault(),"qa-secondary"));
-        dialog.getDialogPane().setContent(new VBox(12,fields,new HBox(8,pending,feedback)));dialog.getDialogPane().setPrefWidth(Math.min(620,getScene().getWidth()-80));
-        ButtonType saveType=new ButtonType("Lưu lịch công bố",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL,saveType);
-        Button save=(Button)dialog.getDialogPane().lookupButton(saveType),cancel=(Button)dialog.getDialogPane().lookupButton(ButtonType.CANCEL);save.getStyleClass().add("qa-primary");cancel.setText("Hủy");
-        boolean[] uncertain={false};
-        save.addEventFilter(javafx.event.ActionEvent.ACTION,e->{
-            e.consume();if(writing||uncertain[0])return;
-            try{
-                Map<String,Object> body=new LinkedHashMap<>();body.put("scoreReleaseAt",score.value());body.put("answerReleaseAt",answers.value());body.put("answerReleaseMode",mode.getValue());
-                writing=true;fields.setDisable(true);save.setDisable(true);cancel.setDisable(true);pending.setVisible(true);pending.setManaged(true);feedback.getStyleClass().remove("qa-error");feedback.setText("Đang lưu lịch công bố…");
-                v2.releases(original.id(),body).whenComplete((ack,error)->Platform.runLater(()->{
-                    writing=false;if(!active)return;fields.setDisable(false);cancel.setDisable(false);pending.setVisible(false);pending.setManaged(false);
-                    if(error!=null){
-                        Throwable cause=error;while(cause.getCause()!=null)cause=cause.getCause();
-                        if(cause instanceof ApiException a&&a.status()==401){dialog.close();expired.run();return;}
-                        uncertain[0]=!(cause instanceof ApiException a&&a.status()>=400&&a.status()<500);
-                        if(uncertain[0]){uncertainReleases.add(original.id());release.setDisable(true);}
-                        feedback.setText(uncertain[0]?"Chưa rõ kết quả lưu. Đóng dialog và Làm mới để đối chiếu trước khi lưu lại.":AuthController.friendly(cause));
-                        feedback.getStyleClass().add("qa-error");save.setDisable(uncertain[0]);return;
-                    }
-                    assignmentSnapshot=assignmentSnapshot.stream().map(a->a.id().equals(ack.id())?ack:a).toList();
-                    loadedAssignment=ack;synchronizing=true;assignments.setValue(ack);synchronizing=false;
-                    dialog.close();message.setText("Đã lưu lịch công bố theo xác nhận máy chủ.");
-                }));
-            }catch(RuntimeException invalid){feedback.setText("Nhập ngày và giờ HH:mm hợp lệ, hoặc để trống cả ngày và giờ để giữ kín.");feedback.getStyleClass().add("qa-error");}
-        });
-        dialog.setOnCloseRequest(e->{if(writing)e.consume();});dialog.showAndWait();releaseDialog=null;
+        if(loadedAssignment==null||writing||readBusy||uncertainReleases.contains(loadedAssignment.id()))return;
+        Assignment original=loadedAssignment;
+        releaseDialog=new PublicationDialog(getScene().getWindow(),original,className(original.classId()),
+            body->v2.releases(original.id(),body),ack->{
+                if(!active)return;
+                assignmentSnapshot=assignmentSnapshot.stream().map(a->a.id().equals(ack.id())?ack:a).toList();
+                loadedAssignment=ack;synchronizing=true;assignments.setValue(ack);synchronizing=false;
+                renderResults();message.setText("Đã lưu thiết lập công bố theo xác nhận máy chủ.");
+            },expired,value->writing=value,()->{uncertainReleases.add(original.id());release.setDisable(true);});
+        releaseDialog.show();
     }
-    private static final class DateTimeInput{
-        private static final DateTimeFormatter DAY=DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT);
-        final DatePicker date=new DatePicker();final TextField hour=new TextField();final VBox box;final Instant original;final String originalDay,originalHour;
-        DateTimeInput(String title,Instant value,String id){
-            original=value;originalDay=value==null?"":LocalDateTime.ofInstant(value,ZoneId.systemDefault()).toLocalDate().format(DAY);originalHour=value==null?"":LocalDateTime.ofInstant(value,ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0).toString();
-            date.setId(id+"-date");hour.setId(id+"-time");hour.setPromptText("HH:mm");hour.setPrefWidth(95);hour.setMaxWidth(95);
-            date.setPromptText("dd/MM/yyyy");date.setConverter(new StringConverter<>(){
-                public String toString(LocalDate d){return d==null?"":d.format(DAY);}
-                public LocalDate fromString(String v){return v==null||v.isBlank()?null:LocalDate.parse(v,DAY);}
-            });
-            if(value!=null){LocalDateTime local=LocalDateTime.ofInstant(value,ZoneId.systemDefault());date.setValue(local.toLocalDate());hour.setText(local.toLocalTime().withSecond(0).withNano(0).toString());}
-            Button clear=button("Giữ kín",()->{date.setValue(null);date.getEditor().clear();hour.clear();});
-            FlowPane row=new FlowPane(8,8,date,hour,clear);box=new VBox(6,label(title,"analytics-row-title"),row);
-        }
-        String value(){
-            if(original!=null&&originalDay.equals(date.getEditor().getText())&&originalHour.equals(hour.getText()))return original.toString();
-            if(date.getEditor().getText().isBlank()&&hour.getText().isBlank())return null;
-            LocalDate day=LocalDate.parse(date.getEditor().getText(),DAY);
-            return LocalDateTime.of(day,LocalTime.parse(hour.getText().strip(),DateTimeFormatter.ofPattern("HH:mm"))).atZone(ZoneId.systemDefault()).toInstant().toString();
-        }
-    }
-    private static String releaseName(String mode){return "AFTER_VALID_SUBMISSION".equals(mode)?"Sau lượt nộp hợp lệ và đến giờ công bố":"Sau khi đóng bài và đến giờ công bố";}
     private String className(UUID id){return classSnapshot.stream().filter(c->c.id().equals(id)).map(ClassView::name).findFirst().orElse("Lớp chưa tải");}
     private static String date(Instant value){return value==null?"Chưa có":DATE.format(value);}
     private static <T>StringConverter<T> converter(Function<T,String> display){return new StringConverter<>(){public String toString(T value){return value==null?"":display.apply(value);}public T fromString(String value){return null;}};}
@@ -408,5 +359,5 @@ public final class TeacherAnalyticsWorkspace extends StackPane implements AutoCl
         @Override protected void updateItem(V value,boolean empty){super.updateItem(value,empty);setGraphic(null);String text=empty?null:format.apply(value);setText(text);setTooltip(text==null?null:new Tooltip(text));}
     };}
     public boolean confirmLeave(){return !writing;}
-    @Override public void close(){active=false;++catalogEpoch;++dataEpoch;writing=false;if(releaseDialog!=null)releaseDialog.close();}
+    @Override public void close(){active=false;++catalogEpoch;++dataEpoch;writing=false;if(releaseDialog instanceof PublicationDialog d)d.dispose();}
 }

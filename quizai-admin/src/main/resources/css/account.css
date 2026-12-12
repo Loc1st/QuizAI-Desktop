@@ -1,0 +1,22 @@
+.account-ui { -fx-font-family: "Segoe UI"; -fx-font-size: 14px; -fx-background-color: #F7F7FC; -fx-text-fill: #19162D; }
+.auth-brand { -fx-background-color: linear-gradient(to bottom right,#7047EB,#392080); -fx-padding: 42; }
+.auth-brand .label { -fx-text-fill: white; } .brand-logo { -fx-font-size: 30px; -fx-font-weight: bold; } .brand-title { -fx-font-size: 36px; -fx-font-weight: bold; } .brand-body { -fx-font-size: 14px; -fx-line-spacing: 4; }
+.form-title { -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #19162D; } .account-section { -fx-font-weight: bold; -fx-padding: 14 0 0 0; }
+.account-ui .label { -fx-text-fill: #19162D; } .account-ui .auth-brand .label { -fx-text-fill: white; }
+.account-ui .account-muted,.account-ui .account-help { -fx-text-fill: #626079; } .account-help { -fx-font-size: 12px; }
+.account-ui .text-field { -fx-pref-height: 46px; -fx-background-color: white; -fx-border-color: #E2E0EB; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10 12; -fx-text-fill: #19162D; }
+.account-ui .text-field:focused { -fx-border-color: #7047EB; -fx-border-width: 2; }
+.account-ui .button { -fx-min-height: 44; -fx-cursor: hand; -fx-background-radius: 8; -fx-padding: 10 16; }
+.account-ui .account-primary { -fx-background-color: #7047EB; -fx-text-fill: white; -fx-font-weight: bold; } .account-ui .account-primary:hover { -fx-background-color: #5930C9; } .account-ui .button:focused { -fx-border-color: #392080; -fx-border-radius: 8; } .account-ui .button:disabled { -fx-opacity: .55; }
+.account-ui .account-link { -fx-background-color: transparent; -fx-text-fill: #5930C9; } .account-ui .account-error { -fx-text-fill: #A52E48; }
+.auth-scroll,.auth-scroll > .viewport { -fx-background-color: transparent; }
+.profile-panel { -fx-background-color: white; -fx-background-radius: 14; -fx-padding: 28; }
+
+.account-ui .button { -fx-font-size: 14px; } .account-ui .account-link { -fx-border-color: transparent; }
+
+.account-ui .button { -fx-background-color: #EDE7FF; -fx-text-fill: #5930C9; -fx-border-color: transparent; }
+.account-ui .button:hover { -fx-background-color: #E1D6FC; }
+.account-ui .account-primary { -fx-background-color: #7047EB; -fx-text-fill: white; }
+.account-ui .account-link { -fx-background-color: transparent; }
+.account-ui .account-avatar { -fx-background-color: #EDE7FF; -fx-text-fill: #5930C9; -fx-font-size: 32px; -fx-font-weight: bold; -fx-padding: 14 24; -fx-background-radius: 40; }
+.account-ui.dialog-pane { -fx-background-color: #F7F7FC; -fx-min-width: 450; }

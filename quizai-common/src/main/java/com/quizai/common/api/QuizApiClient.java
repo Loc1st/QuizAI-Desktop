@@ -36,11 +36,12 @@ public final class QuizApiClient {
     private final ObjectMapper json = new ObjectMapper();
     private final AtomicLong generation = new AtomicLong();
     private volatile Session session;
+    private volatile boolean v2Auth;
 
     private static final class Session {
         private final String token;
         private final Instant expiresAt;
-        private final User user;
+        private volatile User user;
         private final Map<UUID, String> joinCodes = new ConcurrentHashMap<>();
         private volatile ServerDate serverDate;
         private Session(String token, Instant expiresAt, User user) {
@@ -79,6 +80,11 @@ public final class QuizApiClient {
         return uri.resolve("/");
     }
 
+    public CompletableFuture<User> register(String name,String username,String email,String phone,String password){return request("POST","/api/v2/auth/register",Map.of("displayName",name,"username",username,"email",email,"phone",phone,"password",password,"role",expectedRole),null).thenApply(this::user);}
+    public CompletableFuture<User> profile(){Session owner=session;return authenticated("GET","/api/v2/account/profile",null).thenApply(n->profileAck(owner,n));}
+    private synchronized User profileAck(Session owner,JsonNode n){User u=user(n);if(owner!=null&&session==owner&&u.id().equals(owner.user.id())&&u.role().equals(owner.user.role())&&(owner.user.updatedAt()==null||u.updatedAt()!=null&&!u.updatedAt().isBefore(owner.user.updatedAt())))owner.user=u;return u;}
+    public CompletableFuture<User> updateProfile(Map<String,Object> fields,Instant expected,String password){if(!java.util.Set.of("displayName","username","email","phone").containsAll(fields.keySet()))throw new IllegalArgumentException("Unsupported profile fields");var body=new java.util.HashMap<String,Object>(fields);body.put("expectedUpdatedAt",expected==null?null:expected.toString());if(password!=null)body.put("currentPassword",password);Session owner=session;return authenticated("PATCH","/api/v2/account/profile",body).thenApply(n->profileAck(owner,n));}
+    public CompletableFuture<Void> changePassword(String current,String next){Session owner=session;return authenticated("POST","/api/v2/account/password",Map.of("currentPassword",current,"newPassword",next)).thenAccept(n->{synchronized(this){if(session==owner)clearSession();}});}
     public User currentUser() {
         Session value = session;
         if (value != null && !value.expiresAt.isAfter(Instant.now())) {
@@ -108,19 +114,21 @@ public final class QuizApiClient {
                 .thenApply(this::user);
     }
 
-    public synchronized CompletableFuture<User> login(String email, String password) {
+    public synchronized CompletableFuture<User> login(String email, String password) { return loginAt(email,password,false); }
+    public synchronized CompletableFuture<User> loginV2(String identifier,String password){return loginAt(identifier,password,true);}
+    private synchronized CompletableFuture<User> loginAt(String email,String password,boolean v2) {
         long attempt = generation.incrementAndGet();
         clearSession();
-        return request("POST", "/api/auth/login", Map.of("email", email, "password", password,
+        return request("POST", v2?"/api/v2/auth/login":"/api/auth/login", Map.of(v2?"identifier":"email", email, "password", password,
                 "deviceSessionId", deviceSessionId), null).thenCompose(node -> {
             String token = requiredText(node, "token");
             User user = user(node.path("user"));
             Instant expiry = Instant.parse(requiredText(node, "expiresAt"));
             synchronized(this){
-                if(expectedRole.equals(user.role())&&generation.get()==attempt){session=new Session(token,expiry,user);return CompletableFuture.completedFuture(user);}
+                if(expectedRole.equals(user.role())&&generation.get()==attempt){v2Auth=v2;session=new Session(token,expiry,user);return CompletableFuture.completedFuture(user);}
             }
             {
-                return revoke(token).handle((ignored, error) -> {
+                return request("POST",v2?"/api/v2/auth/logout":"/api/auth/logout",null,token).handle((ignored, error) -> {
                     throw new ApiException(403, "Tài khoản không thuộc ứng dụng này. Hãy dùng QuizAI "
                             + (expectedRole.equals("STUDENT") ? "Client cho sinh viên." : "Admin cho giảng viên."));
                 });
@@ -129,7 +137,7 @@ public final class QuizApiClient {
     }
 
     public CompletableFuture<User> verifySession() {
-        return authenticated("GET", "/api/auth/session", null).thenApply(node -> user(node.path("user")));
+        return authenticated("GET", v2Auth?"/api/v2/auth/session":"/api/auth/session", null).thenApply(node -> user(node.path("user")));
     }
 
     public synchronized CompletableFuture<Void> logout() {
@@ -140,7 +148,7 @@ public final class QuizApiClient {
     }
 
     private CompletableFuture<Void> revoke(String token) {
-        return request("POST", "/api/auth/logout", null, token).thenApply(ignored -> null);
+        return request("POST", v2Auth?"/api/v2/auth/logout":"/api/auth/logout", null, token).thenApply(ignored -> null);
     }
 
     public CompletableFuture<List<ClassView>> listClasses() {
@@ -265,7 +273,7 @@ public final class QuizApiClient {
                         int status = response.statusCode();
                         if (status < 200 || status >= 300) {
                             if (status == 401 && token != null) clearIfCurrent(token);
-                            throw new ApiException(status, message(status));
+                            throw new ApiException(status, status==401&&token==null&&path.endsWith("/login")?"Thông tin tài khoản hoặc mật khẩu không chính xác.":status==422&&path.startsWith("/api/v2/account/")?"Mật khẩu hiện tại không chính xác. Vui lòng thử lại.":apiErrorMessage(path,status,response.body()));
                         }
                         if(token!=null&&System.nanoTime()-sentAt<Duration.ofSeconds(10).toNanos()) {
                             synchronized(this) {
@@ -287,10 +295,10 @@ public final class QuizApiClient {
         }
     }
 
-    /** Gemini writes can take 25 seconds inside a bounded server transaction; reads stay short. */
+    /** AI has one60s server deadline outside DB transactions; leave room for final ACK. */
     static Duration requestTimeout(String method,String path) {
-        if("POST".equals(method)&&"/api/v2/teacher/generation/preview".equals(path))return Duration.ofSeconds(60);
-        return Duration.ofSeconds(isAiWrite(method,path)?45:20);
+        if("POST".equals(method)&&"/api/v2/teacher/generation/preview".equals(path))return Duration.ofSeconds(75);
+        return Duration.ofSeconds(isAiWrite(method,path)?75:20);
     }
 
     private static boolean isAiWrite(String method,String path) {
@@ -323,7 +331,7 @@ public final class QuizApiClient {
     }
 
     private User user(JsonNode node) {
-        return new User(uuid(node, "id"), requiredText(node, "email"), requiredText(node, "role"));
+        return new User(uuid(node,"id"),requiredText(node,"email"),requiredText(node,"role"),optionalText(node,"displayName"),optionalText(node,"username"),optionalText(node,"phone"),optionalInstant(node,"createdAt"),optionalInstant(node,"updatedAt"));
     }
 
     private ClassView classView(JsonNode node) {
@@ -354,6 +362,27 @@ public final class QuizApiClient {
         return value != null && value.isTextual() ? value.textValue() : null;
     }
     private static ApiException invalidResponse() { return new ApiException(0, "Phản hồi máy chủ không hợp lệ. Vui lòng thử lại."); }
+    static String apiErrorMessage(String path,int status,String body) {
+        // Fixed public copy only. Never echo a provider body, prompt, SQL or credential.
+        if(path.startsWith("/api/v2/ai/") || path.equals("/api/v2/teacher/generation/preview")) {
+            String code="";
+            try { if(body!=null && body.length()<4096) code=new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("code").asText(""); }
+            catch(Exception ignored) { }
+            if(code.isEmpty() && status==504) code="AI_TIMEOUT";
+            String specific=switch(code) {
+                case "AI_NOT_CONFIGURED" -> "AI chưa được cấu hình. Điền API Key và danh sách model trong cấu hình local, rồi khởi động lại Backend.";
+                case "AI_PROJECT_REJECTED" -> "Gemini từ chối API Key hoặc quyền của project. Kiểm tra cấu hình Backend.";
+                case "AI_QUOTA" -> "Gemini đã hết hạn mức. Vui lòng chờ rồi thử lại; hệ thống không đổi model để vượt quota.";
+                case "AI_TIMEOUT" -> "Gemini phản hồi quá chậm. Giữ nội dung, giảm số câu và thử lại.";
+                case "AI_MODELS_UNAVAILABLE" -> "Chưa có model Gemini phù hợp đang khả dụng. Hệ thống sẽ kiểm tra lại sau thời gian tạm nghỉ.";
+                case "AI_SAFETY" -> "Gemini từ chối nội dung theo chính sách an toàn. Điều chỉnh yêu cầu trước khi thử lại.";
+                case "AI_INVALID_OUTPUT" -> "Gemini chưa tạo được bộ câu hỏi hợp lệ. Chưa lưu kết quả; giữ nội dung và thử lại.";
+                default -> null;
+            };
+            if(specific!=null)return specific;
+        }
+        return message(status);
+    }
     private static String message(int status) {
         return switch (status) {
             case 400, 422 -> "Thông tin chưa hợp lệ. Kiểm tra email, mật khẩu hoặc dữ liệu vừa nhập.";

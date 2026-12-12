@@ -41,7 +41,7 @@ public class SecurityConfiguration {
         http.addFilterBefore(bearer, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new SecurityRateLimitFilter(clock), BearerSessionFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/v2/auth/register", "/api/v2/auth/login").permitAll()
                         .requestMatchers("/api/v2/teacher/**").hasRole("TEACHER")
                         .requestMatchers("/api/v2/student/**").hasRole("STUDENT")
                         .requestMatchers("/api/v2/**").hasAnyRole("STUDENT", "TEACHER")

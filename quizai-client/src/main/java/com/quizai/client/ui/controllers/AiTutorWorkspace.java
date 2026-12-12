@@ -346,7 +346,7 @@ public final class AiTutorWorkspace extends LearningWorkspace {
         }
         scope.pending=true;
         ++scope.read;
-        scope.notice="Đang chờ AI phản hồi…";
+        scope.notice="Đang chờ AI… Máy chủ tự phục hồi kết nối khi phù hợp; tối đa 60 giây.";
         controls();
         render();
         receive(api.send(scope.conversation.id(),value.strip(),q),(ack,e)-> {
@@ -421,7 +421,7 @@ public final class AiTutorWorkspace extends LearningWorkspace {
             messages.getChildren().add(row);
         }
         if(s.reading)messages.getChildren().add(loading("Đang đọc hội thoại…"));
-        else if(s.pending)messages.getChildren().add(loading("Đang chờ AI phản hồi…"));
+        else if(s.pending)messages.getChildren().add(loading("Đang chờ AI… Máy chủ tự phục hồi kết nối khi phù hợp; tối đa 60 giây."));
         else if(s.messages.isEmpty())messages.getChildren().add(text(s.loaded?"Hội thoại đã sẵn sàng. Bạn có thể đặt câu hỏi đầu tiên.":"Chưa đọc được tin nhắn. Chọn Đọc lại hội thoại để thử lại.","ss-body"));
         if(s.messages.isEmpty()) {
             FlowPane chips=new FlowPane(8,8);

@@ -218,7 +218,7 @@ public final class StudentBehavior {
     private static void respond(HttpExchange exchange) throws java.io.IOException {
         String path=exchange.getRequestURI().getPath();String method=exchange.getRequestMethod();String body="[]";int status=200;
         exchange.getRequestBody().readAllBytes();
-        if(path.equals("/api/auth/login"))body="{\"token\":\"fixture-only-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+ID+"\",\"email\":\"student@fixture.invalid\",\"role\":\"STUDENT\"}}";
+        if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))body="{\"token\":\"fixture-only-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+ID+"\",\"email\":\"student@fixture.invalid\",\"role\":\"STUDENT\"}}";
         else if(path.equals("/api/v2/practice/quizzes")){if(mode.equals("initial-failure")&&reads.incrementAndGet()==1){status=503;body="{}";}else body="[{\"id\":\""+ID+"\",\"title\":\"Fixture quiz\",\"status\":\"READY\",\"questionCount\":1}]";}
         else if(path.equals("/api/v2/practice"))body=practiceCompleted.get()?"["+practice(true,true)+"]":"[]";
         else if(path.contains("/practice/")&&path.contains("/answers/")){int count=saves.incrementAndGet();if(count==1){status=503;body="{}";}else body=practice(true,false);}

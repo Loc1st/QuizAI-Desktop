@@ -37,7 +37,7 @@ public final class BankBrowseBehavior {
         HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         server.createContext("/",e->{try{
             String p=e.getRequestURI().getPath();Object out;int status=200;
-            if(p.equals("/api/auth/login"))out=obj("token","bank-fixture","expiresAt","2099-01-01T00:00:00Z","user",obj("id",id(999),"email","fixture@invalid.test","role","TEACHER"));
+            if((p.equals("/api/auth/login")||p.equals("/api/v2/auth/login")))out=obj("token","bank-fixture","expiresAt","2099-01-01T00:00:00Z","user",obj("id",id(999),"email","fixture@invalid.test","role","TEACHER"));
             else if(!e.getRequestMethod().equals("GET")){writes.incrementAndGet();status=405;out=obj("message","Read only");}
             else if(p.equals("/api/catalog/subjects")){List<Object> subjects=new ArrayList<>(List.of(obj("id",S,"code","M","name","Toán học"),obj("id",S2,"code","P","name","Vật lý")));if(bulk)for(int i=0;i<60;i++)subjects.add(obj("id",id(500+i),"code","X"+i,"name","Môn học có tên dài để kiểm tra tự xuống dòng "+i));out=subjects;}
             else if(p.endsWith("/topics")){String s=p.contains(S2)?S2:S;out=List.of(obj("id",s.equals(S)?T:T2,"subjectId",s,"code","C","name",s.equals(S)?"Đạo hàm":"Cơ học"));}
@@ -51,7 +51,7 @@ public final class BankBrowseBehavior {
         try{
             QuizApiClient api=new QuizApiClient(URI.create("http://127.0.0.1:"+server.getAddress().getPort()),"TEACHER");api.login("fixture@invalid.test","fixture").get(5,TimeUnit.SECONDS);
             fx(()->{FXMLLoader loader=new FXMLLoader(BankBrowseBehavior.class.getResource("/fxml/bank-browse.fxml"));Parent view=loader.load();BankBrowseController bank=loader.getController();controller=bank;
-                FXMLLoader shellLoader=new FXMLLoader(BankBrowseBehavior.class.getResource("/fxml/shell.fxml"));root=shellLoader.load();
+                FXMLLoader shellLoader=new FXMLLoader(BankBrowseBehavior.class.getResource("/fxml/shell.fxml"));root=shellLoader.load();for(String chromeId:java.util.List.of("sidebar","businessTopbar")){javafx.scene.Node chrome=(javafx.scene.Node)shellLoader.getNamespace().get(chromeId);chrome.setVisible(true);chrome.setManaged(true);}
                 ((StackPane)shellLoader.getNamespace().get("contentHost")).getChildren().setAll(view);
                 ((Label)shellLoader.getNamespace().get("pageTitle")).setText("Giảng dạy");
                 ((Label)shellLoader.getNamespace().get("sessionLabel")).setText("HTTP fixture · dữ liệu kiểm thử");

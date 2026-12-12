@@ -81,7 +81,7 @@ function Read-PrivateEnvironment([string]$Name, [string]$Prompt) {
 function Invoke-DemoApi([string]$Method, [string]$Path, $Body = $null, [string]$Token = '', [int]$Expected = 200) {
     # Cache only fixture creation. Retry/idempotency/submit requests always reach the server.
     $cache = $null
-    if ($null -ne $script:checkpoint -and $Method -eq 'POST' -and $Path -match '^/api/(auth/register|classes|classes/join|v2/teacher/(banks|questions|quizzes|assignments)|v2/teacher/questions/[^/]+/versions)$') {
+    if ($null -ne $script:checkpoint -and $Method -eq 'POST' -and $Path -match '^/api/(auth/register|v2/auth/register|classes|classes/join|v2/teacher/(banks|questions|quizzes|assignments)|v2/teacher/questions/[^/]+/versions)$') {
         $sha = [Security.Cryptography.SHA256]::Create()
         try { $key=[Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($Path + ($Body | ConvertTo-Json -Depth 30 -Compress))))) } finally { $sha.Dispose() }
         $cache=@($script:checkpoint.Requests | Where-Object { $_.Key -eq $key })
@@ -193,10 +193,11 @@ try {
         $studentEmail = 'student-' + $suffix + '@demo.quizai.local'
         $teacherPassword = $checkpoint.TeacherPassword
         $studentPassword = $checkpoint.StudentPassword
-        $teacher = Invoke-DemoApi 'POST' '/api/auth/register' @{ email=$teacherEmail; password=$teacherPassword; role='TEACHER' } '' 201
-        $student = Invoke-DemoApi 'POST' '/api/auth/register' @{ email=$studentEmail; password=$studentPassword; role='STUDENT' } '' 201
-        $teacherLogin = Invoke-DemoApi 'POST' '/api/auth/login' @{ email=$teacherEmail; password=$teacherPassword; deviceSessionId='local-api-demo' }
-        $studentLogin = Invoke-DemoApi 'POST' '/api/auth/login' @{ email=$studentEmail; password=$studentPassword; deviceSessionId='local-api-demo' }
+        if ([string]::IsNullOrWhiteSpace($env:QUIZAI_V2_DEMO_TEACHER_PHONE) -or [string]::IsNullOrWhiteSpace($env:QUIZAI_V2_DEMO_STUDENT_PHONE)) { throw 'Set dedicated unique fixture phone inputs for V6 registration; values withheld' }
+        $teacher = Invoke-DemoApi 'POST' '/api/v2/auth/register' @{ displayName='Fixture Teacher'; username=('teacher.'+$suffix.Substring(0,20)); phone=$env:QUIZAI_V2_DEMO_TEACHER_PHONE; email=$teacherEmail; password=$teacherPassword; role='TEACHER' } '' 201
+        $student = Invoke-DemoApi 'POST' '/api/v2/auth/register' @{ displayName='Fixture Student'; username=('student.'+$suffix.Substring(0,20)); phone=$env:QUIZAI_V2_DEMO_STUDENT_PHONE; email=$studentEmail; password=$studentPassword; role='STUDENT' } '' 201
+        $teacherLogin = Invoke-DemoApi 'POST' '/api/v2/auth/login' @{ identifier=$teacherEmail; password=$teacherPassword; deviceSessionId='local-api-demo' }
+        $studentLogin = Invoke-DemoApi 'POST' '/api/v2/auth/login' @{ identifier=$studentEmail; password=$studentPassword; deviceSessionId='local-api-demo' }
         $teacherToken = [string]$teacherLogin.token
         $studentToken = [string]$studentLogin.token
         $health = Invoke-DemoApi 'GET' '/api/health' $null $teacherToken

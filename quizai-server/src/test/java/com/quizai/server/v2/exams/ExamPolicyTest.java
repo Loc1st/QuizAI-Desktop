@@ -14,13 +14,19 @@ class ExamPolicyTest {
 
     @Test void futureScoreReleaseDoesNotHideIndependentlyReleasedAnswers() {
         var release = ExamPolicy.release("SUBMITTED", now.plusSeconds(60), now.minusSeconds(1),
-                "AFTER_VALID_SUBMISSION", now.plusSeconds(600), now);
+                "AFTER_VALID_SUBMISSION", now, now);
         assertFalse(release.score());
         assertTrue(release.answers());
     }
 
     @Test void inProgressAttemptNeverRevealsCorrectAnswersUnderSubmissionMode() {
         assertFalse(ExamPolicy.release("IN_PROGRESS", now, now, "AFTER_VALID_SUBMISSION", now, now).answers());
+    }
+
+    @Test void submissionModeCannotRevealKeysDuringRetakeWindowEvenWithPastReleaseDate() {
+        assertFalse(ExamPolicy.answersAvailable(true,now.minusSeconds(60),"AFTER_VALID_SUBMISSION",now.plusSeconds(1),now));
+        assertTrue(ExamPolicy.answersAvailable(true,now.minusSeconds(60),"AFTER_VALID_SUBMISSION",now,now));
+        assertFalse(ExamPolicy.answersAvailable(true,now.plusSeconds(1),"AFTER_VALID_SUBMISSION",now,now));
     }
 
     @Test void afterCloseRequiresBothReleaseAndClosingTime() {

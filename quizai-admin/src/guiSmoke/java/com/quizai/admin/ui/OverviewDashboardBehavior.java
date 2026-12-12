@@ -87,8 +87,8 @@ public final class OverviewDashboardBehavior {
   volatile Throwable failure;volatile boolean empty,hold,failQuestions,holdResults,holdPractice,noQuizzes,shortWindow,failCatalog;volatile int delayedResults,delayedPractice;final java.util.concurrent.atomic.AtomicInteger reads=new java.util.concurrent.atomic.AtomicInteger();
   void respond(HttpExchange x)throws java.io.IOException{String path=x.getRequestURI().getPath();Object out;int status=200;
    try{
-    if(path.equals("/api/auth/login"))out=map("token","overview-fixture","expiresAt","2099-01-01T00:00:00Z","user",map("id",id(1),"email","teacher@fixture.invalid","role","TEACHER"));
-    else if(path.equals("/api/auth/logout"))out=Map.of();
+    if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login")))out=map("token","overview-fixture","expiresAt","2099-01-01T00:00:00Z","user",map("id",id(1),"email","teacher@fixture.invalid","role","TEACHER"));
+    else if((path.equals("/api/auth/logout")||path.equals("/api/v2/auth/logout")))out=Map.of();
     else{check("GET".equals(x.getRequestMethod()),"Dashboard must be read only");reads.incrementAndGet();while(hold)Thread.sleep(15);
      if(path.equals("/api/classes")&&failCatalog){status=503;out=Map.of();}
      else if(path.equals("/api/classes"))out=empty?List.of():List.of(map("id",id(2),"teacherId",id(1),"name","Lập trình Java — K23","status","ACTIVE","joinEnabled",true),map("id",id(3),"teacherId",id(1),"name","Cơ sở dữ liệu — K24","status","ACTIVE","joinEnabled",true));

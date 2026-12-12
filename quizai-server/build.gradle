@@ -32,12 +32,27 @@ dependencies {
 }
 
 sourceSets {
+    geminiLiveCheck {
+        compileClasspath += sourceSets.main.output + configurations.runtimeClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
     integrationTest {
         java.srcDir 'src/integrationTest/java'
         resources.srcDir 'src/integrationTest/resources'
         compileClasspath += sourceSets.main.output + configurations.testRuntimeClasspath
         runtimeClasspath += output + compileClasspath
     }
+}
+
+// Opt-in provider billing only, never in build/check/startup. No PostgreSQL calls.
+tasks.register('geminiLiveCheck', JavaExec) {
+    group = 'verification'
+    description = 'Real Google synthetic text/MCQ checks using private local config; no DB or GUI acceptance claim.'
+    dependsOn 'geminiLiveCheckClasses'
+    classpath = sourceSets.geminiLiveCheck.runtimeClasspath
+    mainClass = 'com.quizai.server.v2.ai.GeminiLiveCheck'
+    args rootProject.projectDir.absolutePath
+    workingDir rootProject.projectDir
 }
 
 configurations {
@@ -114,4 +129,34 @@ tasks.register('provisionV2Databases', JavaExec) {
     mainClass = 'com.quizai.server.db.V2DatabaseProvisioner'
     args providers.gradleProperty('v2ProvisionAction').getOrElse('preview')
     workingDir projectDir
+}
+
+// DEV deployment extends the official operator task without modifying the TEST-frozen runner.
+// The tested SQL/release and application sources remain identical; these adapters are offline-tested.
+sourceSets {
+    v6DevDeployment {
+        compileClasspath += sourceSets.v2Schema.output + sourceSets.main.output + configurations.testCompileClasspath
+        runtimeClasspath += output + compileClasspath + configurations.testRuntimeClasspath
+    }
+    v6DevDeploymentTest {
+        compileClasspath += sourceSets.v6DevDeployment.output + sourceSets.v2Schema.output + sourceSets.main.output + configurations.testCompileClasspath
+        runtimeClasspath += output + compileClasspath + configurations.testRuntimeClasspath
+    }
+}
+
+tasks.register('v6DevDeploymentTest', Test) {
+    group = 'verification'
+    description = 'Offline DEV upgrade evidence, backup and authorization guards; never connects to PostgreSQL.'
+    testClassesDirs = sourceSets.v6DevDeploymentTest.output.classesDirs
+    classpath = sourceSets.v6DevDeploymentTest.runtimeClasspath
+    workingDir projectDir
+}
+tasks.named('check') { dependsOn tasks.named('v6DevDeploymentTest') }
+
+if (providers.gradleProperty('v2DatabaseAction').getOrElse('preview') in ['verifyAcceptedTestEvidence', 'verifyDevUpgradeEvidence', 'devReadOnlyPreflight', 'devAccountUpgrade']) {
+    tasks.named('v2Database', JavaExec) {
+        dependsOn tasks.named('v6DevDeploymentTest')
+        classpath = sourceSets.v6DevDeployment.runtimeClasspath
+        mainClass = 'com.quizai.server.db.V6DevDeployment'
+    }
 }

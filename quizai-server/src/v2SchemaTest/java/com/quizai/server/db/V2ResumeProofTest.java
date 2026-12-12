@@ -67,8 +67,28 @@ class V2ResumeProofTest {
         assertDoesNotThrow(() -> V2ResumeProof.verify(f.run,f.original,f.snapshots,f.release));
     }
 
+    @Test void historicalRecoveryMustRejectNewV6Release() throws Exception {
+        var f=fixture();
+        assertThrows(IllegalStateException.class,()->V2ResumeProof.verify(f.run,f.original,f.snapshots,V2ReleaseManifest.snapshot()));
+    }
+
     private Fixture fixture() throws Exception {
-        var release = V2ReleaseManifest.snapshot();
+        // This suite verifies historical V5 recovery, using the archived V5 release rather than a V6 release.
+        var current = V2ReleaseManifest.snapshot();
+        Properties archived = new Properties();
+        try (var input = Files.newInputStream(Path.of("src/v2Schema/resources/db/v2-release-v5.properties"))) { archived.load(input); }
+        java.util.Map<String,byte[]> files = new java.util.TreeMap<>();
+        java.util.Map<String,String> objects = new java.util.TreeMap<>();
+        archived.forEach((k,v)->{if(k.toString().startsWith("object."))objects.put(k.toString().substring(7),v.toString());});
+        for(var h : current.history().subList(0,5)) {
+            Path source=V2ReleaseManifest.MIGRATIONS.resolve(h.script());
+            byte[] installed = new String(current.bytes(source),java.nio.charset.StandardCharsets.UTF_8).replace("\r\n","\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(archived.getProperty("migration."+h.rank()+".sha256"),V2ReleaseManifest.sha(installed),"Historical fixture must match the signed installed LF bytes");
+            files.put(source.toString().replace('\\','/'),installed);
+        }
+        var constructor=V2ReleaseManifest.class.getDeclaredConstructor(java.util.Map.class,Properties.class,java.util.Map.class,java.util.List.class);
+        constructor.setAccessible(true);
+        var release=constructor.newInstance(files,archived,objects,current.history().subList(0,5));
         Path run = Files.createDirectories(temp.resolve("run"));
         Path original = temp.resolve("original.properties");
         Properties properties = release.properties();

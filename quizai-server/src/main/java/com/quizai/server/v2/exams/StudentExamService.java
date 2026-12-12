@@ -42,7 +42,8 @@ public class StudentExamService {
             BigDecimal best=(BigDecimal)r.get("best_score");
             var release=ExamPolicy.release(best==null?"IN_PROGRESS":"SUBMITTED",instant(r,"score_release_at"),
                     instant(r,"answer_release_at"),str(r,"answer_release_mode"),instant(r,"closes_at"),now);
-            boolean answers=ExamPolicy.answersAvailable(best!=null,instant(r,"answer_release_at"),str(r,"answer_release_mode"),instant(r,"closes_at"),now);
+            boolean answers=ExamPolicy.answersAvailable(best!=null,instant(r,"answer_release_at"),str(r,"answer_release_mode"),instant(r,"closes_at"),now)
+                    && db.answersSafe(r,now);
             boolean canStart=r.get("left_at")==null && active==null && used<integer(r,"max_attempts")
                     && !now.isBefore(instant(r,"opens_at")) && now.isBefore(instant(r,"closes_at"));
             return new StudentAssignment(id(r,"id"),id(r,"recipient_id"),id(r,"class_id"),str(r,"title"),
@@ -96,8 +97,9 @@ public class StudentExamService {
                 """,assignmentId,p.userId());
         db.finalizeExpired(p.userId(),assignmentId);
         boolean terminal=Boolean.TRUE.equals(db.jdbc().queryForObject("SELECT EXISTS(SELECT 1 FROM attempts WHERE recipient_id=? AND status IN ('SUBMITTED','TIMED_OUT'))",Boolean.class,id(row,"recipient_id")));
-        if(!ExamPolicy.answersAvailable(terminal,instant(row,"answer_release_at"),str(row,"answer_release_mode"),instant(row,"closes_at"),db.now()))
-            throw new ApiException(403,"Answers have not been released");
+        Instant now=db.now();
+        if(!ExamPolicy.answersAvailable(terminal,instant(row,"answer_release_at"),str(row,"answer_release_mode"),instant(row,"closes_at"),now)||!db.answersSafe(row,now))
+            throw new ApiException(403,"Đáp án chưa được công bố hoặc bài kiểm tra chưa kết thúc an toàn.");
         return db.jdbc().query("SELECT id,position,snapshot_json->>'stem' AS stem,snapshot_json->>'correct_option_key' AS correct_key FROM assignment_questions WHERE assignment_id=? ORDER BY position",
                 (r,n)->{
                     UUID questionId=r.getObject("id",UUID.class);
@@ -149,6 +151,9 @@ public class StudentExamService {
         Instant now=db.now();
         var release=ExamPolicy.release(str(row,"status"),instant(assignment,"score_release_at"),instant(assignment,"answer_release_at"),
                 str(assignment,"answer_release_mode"),instant(assignment,"closes_at"),now);
+        release=new ExamPolicy.Release(release.score()&&row.get("normalized_score")!=null,
+                release.answers()&&db.answersSafe(assignment,now));
+        final var visible=release;
         List<AttemptQuestion> questions=db.jdbc().query("""
                 SELECT q.id,q.position,q.stem,a.selected_option_key,a.answer_revision,a.server_saved_at
                 FROM quizai_v2_student_questions(?,?) q LEFT JOIN attempt_answers a
@@ -161,7 +166,7 @@ public class StudentExamService {
                     CROSS JOIN LATERAL jsonb_array_elements(q.options) WITH ORDINALITY o(value,ord)
                     WHERE q.id=? ORDER BY o.ord
                     """,(o,i)->new StudentOption(o.getString("option_key"),o.getString("option_text")),p.userId(),attemptId,questionId);
-            String key=release.answers()?db.jdbc().queryForObject("SELECT snapshot_json->>'correct_option_key' FROM assignment_questions WHERE id=?",String.class,questionId):null;
+            String key=visible.answers()?db.jdbc().queryForObject("SELECT snapshot_json->>'correct_option_key' FROM assignment_questions WHERE id=?",String.class,questionId):null;
             return new AttemptQuestion(questionId,rs.getInt("position"),rs.getString("stem"),options,rs.getString("selected_option_key"),
                     rs.getObject("answer_revision")==null?-1:rs.getLong("answer_revision"),instant(rs,"server_saved_at"),key);
         },p.userId(),attemptId,attemptId);

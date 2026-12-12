@@ -16,8 +16,8 @@ class V2SchemaPreparationTest {
     @Test
     void migrationInventoryMatchesAllApprovedErdTablesAndGroups() throws Exception {
         var inventory = V2SchemaPreparation.inventory();
-        assertEquals(5, inventory.hashes().size());
-        assertEquals(java.util.List.of(6, 7, 5, 6, 0), inventory.tableCounts());
+        assertEquals(6, inventory.hashes().size());
+        assertEquals(java.util.List.of(6, 7, 5, 6, 0, 0), inventory.tableCounts());
         String erd = Files.readString(Path.of("../docs/v2/QUIZAI_ERD_SIMPLIFIED_24_TABLES_DRAFT_v2.0.md"));
         var names = Pattern.compile("(?m)^\\| \\d+ \\| `([a-z_]+)`").matcher(erd)
                 .results().map(m -> m.group(1)).collect(java.util.stream.Collectors.toSet());

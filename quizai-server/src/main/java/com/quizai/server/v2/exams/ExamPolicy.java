@@ -27,7 +27,9 @@ final class ExamPolicy {
 
     static boolean answersAvailable(boolean hasTerminalAttempt, Instant answerAt, String mode,
                                     Instant closesAt, Instant now) {
-        return answerAt != null && !now.isBefore(answerAt)
+        // Every V6 mode observes the global close, including legacy submission mode.
+        // A completed first attempt must not reveal a key usable in a retake.
+        return closesAt != null && !now.isBefore(closesAt) && answerAt != null && !now.isBefore(answerAt)
                 && (("AFTER_VALID_SUBMISSION".equals(mode) && hasTerminalAttempt)
                 || ("AFTER_ASSIGNMENT_CLOSE".equals(mode) && !now.isBefore(closesAt)));
     }

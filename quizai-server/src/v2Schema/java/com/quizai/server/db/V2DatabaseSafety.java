@@ -34,7 +34,7 @@ final class V2DatabaseSafety {
     }
 
     static void history(List<History> expected, List<History> actual) {
-        require(expected.size() == 5 && expected.equals(actual), "Expected exactly five successful V2 SQL migrations");
+        require(expected.size() == 6 && expected.equals(actual), "Expected exactly six successful V2 SQL migrations");
         for (int i = 0; i < expected.size(); i++) {
             History row = actual.get(i);
             require(row.rank() == i + 1 && Integer.toString(i + 1).equals(row.version())

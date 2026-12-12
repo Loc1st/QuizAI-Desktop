@@ -19,8 +19,8 @@ class TeacherAuthoringServiceTest {
     private final SessionPrincipal teacher=actor("TEACHER");
     private TeacherAuthoringService service;
     @BeforeEach void setup(){
-        service=new TeacherAuthoringService(jdbc,documents,gemini,new MockEnvironment().withProperty("QUIZAI_TEACHER_AI_ACCEPTED","true"));
-        when(gemini.configured()).thenReturn(true);
+        service=new TeacherAuthoringService(jdbc,documents,gemini,new MockEnvironment().withProperty("QUIZAI_TEACHER_AI_ACCEPTED","true"),AiTestTransactions.direct(),mock(AssignedExamAiGuard.class));
+        when(gemini.configured()).thenReturn(true);AiTestTransactions.operations(gemini);
         when(jdbc.queryForList(contains("FROM subjects"),eq(subject))).thenReturn(List.of(Map.of("name","Real subject")));
         when(jdbc.queryForList(contains("FROM topics"),eq(topic),eq(subject))).thenReturn(List.of(Map.of("name","Real chapter")));
         when(documents.ownedSource(teacher,document)).thenReturn(new DocumentService.Source(document,"PDF","text-key"));
@@ -40,31 +40,31 @@ class TeacherAuthoringServiceTest {
         assertStatus(403,()->service.pdfPreview(actor("STUDENT"),new TeacherAuthoringDtos.PdfPreviewRequest(document,subject)));
     }
     @Test void keyAloneDoesNotEnableUnacceptedTeacherAiAndNoProviderCallOccurs(){
-        service=new TeacherAuthoringService(jdbc,documents,gemini,new MockEnvironment());
+        service=new TeacherAuthoringService(jdbc,documents,gemini,new MockEnvironment(),AiTestTransactions.direct(),mock(AssignedExamAiGuard.class));
         assertFalse(service.availability(teacher).available());
         assertStatus(503,()->service.generationPreview(teacher,request(1)));
-        verify(gemini,never()).generate(anyString(),anyBoolean(),any(Duration.class));
+        verify(gemini,never()).questions(anyString(),anyInt(),anyInt(),any(Duration.class));
     }
     @Test void chapterPreviewUsesRealCatalogNamesPromptsAndMetadataWithExactlyFourChoices(){
-        when(gemini.generate(anyString(),eq(true),any(Duration.class))).thenReturn(mcq("Generated question",4));
+        when(gemini.questions(anyString(),anyInt(),eq(4),any(Duration.class))).thenReturn(McqValidator.parse(mcq("Generated question",4),1));
         var preview=service.generationPreview(teacher,request(1));
         assertEquals(1,preview.questions().size());assertEquals(topic,preview.questions().getFirst().topicId());
         assertEquals(subject,preview.questions().getFirst().subjectId());assertEquals("HARD",preview.questions().getFirst().difficulty());
         assertNull(preview.sourceDocumentId());
-        verify(gemini).generate(argThat(p->p.contains("Real subject")&&p.contains("Real chapter")&&p.contains("Common prompt")&&p.contains("Chapter prompt")),eq(true),any(Duration.class));
+        verify(gemini).questions(argThat(p->p.contains("Real subject")&&p.contains("Real chapter")&&p.contains("Common prompt")&&p.contains("Chapter prompt")),eq(1),eq(4),any(Duration.class));
         verify(jdbc,never()).update(anyString(),any(Object[].class));
     }
     @Test void batchingIsBoundedAndDuplicateQuestionsAcrossBatchesFailTheWholePreview(){
-        when(gemini.generate(anyString(),eq(true),any(Duration.class))).thenReturn(mcqs(20),mcq("Question 1",4));
+        when(gemini.questions(anyString(),anyInt(),eq(4),any(Duration.class))).thenReturn(McqValidator.parse(mcqs(20),20),McqValidator.parse(mcq("Question 1",4),1));
         assertStatus(502,()->service.generationPreview(teacher,request(21)));
-        verify(gemini,times(2)).generate(anyString(),eq(true),any(Duration.class));
+        verify(gemini,times(2)).questions(anyString(),anyInt(),eq(4),any(Duration.class));
         verify(jdbc,never()).update(anyString(),any(Object[].class));
     }
     @Test void laterBatchesReceiveTheirRangeAndPreviouslyGeneratedStems(){
-        when(gemini.generate(anyString(),eq(true),any(Duration.class))).thenReturn(mcqs(20),mcq("Question 21",4));
+        when(gemini.questions(anyString(),anyInt(),eq(4),any(Duration.class))).thenReturn(McqValidator.parse(mcqs(20),20),McqValidator.parse(mcq("Question 21",4),1));
         assertEquals(21,service.generationPreview(teacher,request(21)).questions().size());
         var prompts=org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(gemini,times(2)).generate(prompts.capture(),eq(true),any(Duration.class));
+        verify(gemini,times(2)).questions(prompts.capture(),anyInt(),eq(4),any(Duration.class));
         assertTrue(prompts.getAllValues().getLast().contains("Question 1"),"The next batch must receive earlier stems so it can avoid them");
         assertTrue(prompts.getAllValues().getLast().contains("21–21"));
     }
@@ -72,30 +72,30 @@ class TeacherAuthoringServiceTest {
         assertStatus(400,()->service.generationPreview(teacher,request(201)));
         when(jdbc.queryForList(contains("FROM topics"),eq(topic),eq(subject))).thenReturn(List.of());
         assertStatus(400,()->service.generationPreview(teacher,request(1)));
-        verify(gemini,never()).generate(anyString(),anyBoolean(),any(Duration.class));
+        verify(gemini,never()).questions(anyString(),anyInt(),anyInt(),any(Duration.class));
         when(jdbc.queryForList(contains("FROM topics"),eq(topic),eq(subject))).thenReturn(List.of(Map.of("name","Chapter")));
-        when(gemini.generate(anyString(),eq(true),any(Duration.class))).thenReturn(mcq("Wrong choice count",2));
+        when(gemini.questions(anyString(),anyInt(),eq(4),any(Duration.class))).thenReturn(McqValidator.parse(mcq("Wrong choice count",2),1));
         assertStatus(502,()->service.generationPreview(teacher,request(1)));
     }
     @Test void optionalDocumentIsOwnerValidatedBeforeAnyProviderCall(){
         when(documents.ownedSource(teacher,document)).thenThrow(new ApiException(404,"Not found"));
         var request=new TeacherAuthoringDtos.GenerationPreviewRequest(subject,List.of(new TeacherAuthoringDtos.Chapter(topic,1,"")),"","MEDIUM",document);
         assertStatus(404,()->service.generationPreview(teacher,request));
-        verify(gemini,never()).generate(anyString(),anyBoolean(),any(Duration.class));
+        verify(gemini,never()).questions(anyString(),anyInt(),anyInt(),any(Duration.class));
     }
     @Test void previewPreservesDistinctChapterAllocationAndRejectsRepeatedChapterIds(){
         UUID other=UUID.randomUUID();
         when(jdbc.queryForList(contains("FROM topics"),eq(other),eq(subject))).thenReturn(List.of(Map.of("name","Second real chapter")));
         var chapters=List.of(new TeacherAuthoringDtos.Chapter(topic,1,"first"),new TeacherAuthoringDtos.Chapter(other,1,"second"));
-        when(gemini.generate(anyString(),eq(true),any(Duration.class))).thenReturn(mcq("First chapter question",4),mcq("Second chapter question",4));
+        when(gemini.questions(anyString(),anyInt(),eq(4),any(Duration.class))).thenReturn(McqValidator.parse(mcq("First chapter question",4),1),McqValidator.parse(mcq("Second chapter question",4),1));
         var result=service.generationPreview(teacher,new TeacherAuthoringDtos.GenerationPreviewRequest(subject,chapters,"","MEDIUM",null));
         assertEquals(List.of(topic,other),result.questions().stream().map(TeacherAuthoringDtos.PreviewQuestion::topicId).toList());
         assertStatus(400,()->service.generationPreview(teacher,new TeacherAuthoringDtos.GenerationPreviewRequest(subject,List.of(chapters.getFirst(),chapters.getFirst()),"","MEDIUM",null)));
     }
     @Test void malformedProviderDataAndProviderFailureNeverWritePartialResults(){
-        when(gemini.generate(anyString(),eq(true),any(Duration.class))).thenReturn("{\"questions\":[]}");
+        when(gemini.questions(anyString(),anyInt(),eq(4),any(Duration.class))).thenThrow(new ApiException(502,"Invalid MCQ"));
         assertStatus(502,()->service.generationPreview(teacher,request(1)));
-        doThrow(new ApiException(429,"Provider quota unavailable")).when(gemini).generate(anyString(),eq(true),any(Duration.class));
+        doThrow(new ApiException(429,"Provider quota unavailable")).when(gemini).questions(anyString(),anyInt(),eq(4),any(Duration.class));
         assertStatus(429,()->service.generationPreview(teacher,request(1)));
         verify(jdbc,never()).update(anyString(),any(Object[].class));
     }
@@ -104,7 +104,7 @@ class TeacherAuthoringServiceTest {
         assertFalse(service.availability(teacher).available());
         assertStatus(503,()->service.generationPreview(teacher,request(1)));
         assertStatus(403,()->service.availability(actor("STUDENT")));
-        verify(gemini,never()).generate(anyString(),anyBoolean(),any(Duration.class));
+        verify(gemini,never()).questions(anyString(),anyInt(),anyInt(),any(Duration.class));
     }
     private TeacherAuthoringDtos.GenerationPreviewRequest request(int count){return new TeacherAuthoringDtos.GenerationPreviewRequest(subject,List.of(new TeacherAuthoringDtos.Chapter(topic,count,"Chapter prompt")),"Common prompt","HARD",null);}
     private static String mcqs(int count){return "{\"questions\":["+java.util.stream.IntStream.rangeClosed(1,count).mapToObj(n->mcq("Question "+n,4).substring(14,mcq("Question "+n,4).length()-2)).collect(java.util.stream.Collectors.joining(","))+"]}";}

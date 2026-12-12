@@ -6,7 +6,7 @@
     <center>
         <BorderPane>
             <top>
-                <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="16">
+                <HBox fx:id="businessTopbar" styleClass="topbar" alignment="CENTER_LEFT" spacing="16">
                     <VBox spacing="3"><Label text="QuizAI / Giảng dạy" styleClass="caption"/><Label fx:id="pageTitle" text="Tổng quan" styleClass="topbar-title"/></VBox>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Label fx:id="sessionLabel" text="Chưa đăng nhập" styleClass="caption"/>

@@ -37,3 +37,8 @@ Offline queue/encrypted draft, late-submission review/candidates, device transfe
 5. JavaFX Client/Admin thực sự gọi REST; kiểm thử timeout/answer release/no-answer-leak và bảo vệ dữ liệu.
 
 **Không tự coi static test / compile PASS là bằng chứng PostgreSQL hay demo end-to-end PASS.**
+
+
+## TASK-011 account identity amendment (owner requested)
+
+Current prepared schema is V1–V6, still24 business tables. V6 adds nullable username_normalized/phone_normalized and updated_at to users; legacy histories are immutable. See task011-account-identity/CHANGE_RECORD.md and MIGRATION_AND_DEPLOYMENT.md. Runtime migration acceptance remains BLOCKED by absent process credentials; DEV requires separate owner confirmation after TEST PASS. Prior five-migration statements above record the earlier deployed release.

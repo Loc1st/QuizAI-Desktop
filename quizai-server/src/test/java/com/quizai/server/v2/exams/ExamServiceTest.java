@@ -80,10 +80,37 @@ class ExamServiceTest {
 
     @Test void answerReleaseDoesNotExposeUnreleasedScore() {
         var db=new ProjectionStore("SUBMITTED",NOW.plusSeconds(1),NOW);
+        db.assignment.put("closes_at",Timestamp.from(NOW));
         var result=new StudentExamService(db).get(principal("STUDENT"),ATTEMPT);
         assertNull(result.normalizedScore());
         assertEquals("option-a",result.questions().getFirst().correctOptionKey());
         assertEquals(1,db.jdbcSpy.correctKeyReads);
+    }
+
+    @Test void oldSubmissionModeWithOpenRetakesDoesNotReadCorrectKeys() {
+        var db=new ProjectionStore("SUBMITTED",NOW,NOW);
+        var result=new StudentExamService(db).get(principal("STUDENT"),ATTEMPT);
+        assertTrue(result.scoreAvailable());
+        assertFalse(result.answerAvailable());
+        assertNull(result.questions().getFirst().correctOptionKey());
+        assertEquals(0,db.jdbcSpy.correctKeyReads);
+    }
+
+    @Test void validOpenAttemptBlocksAnswersEvenAtGlobalClose() {
+        var db=new ProjectionStore("SUBMITTED",NOW,NOW);
+        db.assignment.put("closes_at",Timestamp.from(NOW));
+        db.jdbcSpy.validOpen=true;
+        var result=new StudentExamService(db).get(principal("STUDENT"),ATTEMPT);
+        assertFalse(result.answerAvailable());
+        assertNull(result.questions().getFirst().correctOptionKey());
+        assertEquals(0,db.jdbcSpy.correctKeyReads);
+    }
+
+    @Test void terminalAttemptWithoutValidGradeDoesNotExposeScore() {
+        var db=new ProjectionStore("SUBMITTED",NOW,NOW);
+        db.attempt.put("normalized_score",null);
+        var result=new StudentExamService(db).get(principal("STUDENT"),ATTEMPT);
+        assertFalse(result.scoreAvailable());assertNull(result.earnedPoints());assertNull(result.normalizedScore());
     }
 
     @Test void activeAttemptNeverReadsCorrectKeyEvenAfterScheduledRelease() {
@@ -135,6 +162,7 @@ class ExamServiceTest {
             attempt.put("deadline_at",Timestamp.from(NOW.plusSeconds(60))); attempt.put("submitted_at",Timestamp.from(NOW));
             attempt.put("earned_points",1); attempt.put("possible_points",2); attempt.put("normalized_score",new BigDecimal("0.500000"));
             assignment.put("score_release_at",Timestamp.from(scoreAt)); assignment.put("answer_release_at",Timestamp.from(answerAt));
+            assignment.put("id",ASSIGNMENT);
             assignment.put("answer_release_mode","AFTER_VALID_SUBMISSION"); assignment.put("closes_at",Timestamp.from(NOW.plusSeconds(600)));
         }
         @Override void lock() {}
@@ -158,7 +186,7 @@ class ExamServiceTest {
 
     private static final class ProjectionJdbc extends JdbcTemplate {
         int correctKeyReads;
-        boolean existingStart,activeStart;
+        boolean existingStart,activeStart,validOpen;
         @Override public <T> List<T> queryForList(String sql,Class<T> type,Object... args) {
             assertTrue(sql.contains("FROM attempts WHERE recipient_id=?"));
             assertEquals(RECIPIENT,args[0]);
@@ -181,6 +209,7 @@ class ExamServiceTest {
             } catch(SQLException error) { throw new AssertionError(error); }
         }
         @Override public <T> T queryForObject(String sql,Class<T> type,Object... args) {
+            if(sql.contains("deadline_at>?"))return type.cast(validOpen);
             assertTrue(sql.contains("correct_option_key"));
             correctKeyReads++;
             return type.cast("option-a");

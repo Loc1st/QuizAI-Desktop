@@ -26,6 +26,8 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Map<String, String>> application(ApiException failure) {
+        if (failure.code() != null) return ResponseEntity.status(failure.status())
+                .body(Map.of("message", failure.getMessage(), "code", failure.code()));
         return message(failure.status(), failure.getMessage());
     }
 

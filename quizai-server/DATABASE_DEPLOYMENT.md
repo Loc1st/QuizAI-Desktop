@@ -78,3 +78,8 @@ same environment can use `:quizai-server:bootRun --args='--spring.profiles.activ
 This selects DEV datasource configuration; it does not establish that API,
 authentication, service, JavaFX or AI integration has been implemented or tested.
 Those results must be verified and reported separately.
+
+
+## TASK-011 V6
+
+The prepared current V2 release now contains six migrations. Do not use the historical V5 recovery action to adopt V6. Read ../docs/v2/task011-account-identity/MIGRATION_AND_DEPLOYMENT.md for the separate TEST-only guarded upgrade. No DEV deployment is authorized before real TEST acceptance and owner confirmation. Historical legacy migrations/checksums remain unchanged.

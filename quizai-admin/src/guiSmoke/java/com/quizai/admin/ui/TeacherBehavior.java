@@ -214,13 +214,22 @@ public final class TeacherBehavior {
             field("Mở: yyyy-MM-dd HH:mm").setText("2098-01-01 09:00");
             field("Đóng: yyyy-MM-dd HH:mm").setText("2098-01-01 10:30");
             setSpinner("teacher-assignment-duration",35);setSpinner("teacher-assignment-max-attempts",3);
-            field("Công bố điểm: yyyy-MM-dd HH:mm (để trống: giữ kín)").setText("2098-01-01 10:35");
-            field("Công bố đáp án: yyyy-MM-dd HH:mm (để trống: giữ kín)").setText("2098-01-01 10:40");
-            combo("teacher-assignment-release-mode").getSelectionModel().selectFirst();
             checkBox("Giao cho tất cả thành viên hiện tại").fire();
             checkBox("selected-recipient@fixture.invalid").fire();
             return null;
         });
+        click("Cài đặt công bố");
+        fx(()->{
+            DialogPane pane=javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).map(w->w.getScene().getRoot()).filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElseThrow();
+            for(String key:List.of("score","answer")){
+                ((ComboBox<?>)pane.lookup("#results-release-"+key+"-choice")).getSelectionModel().select(3);
+                ((DatePicker)pane.lookup("#results-release-"+key+"-date")).setValue(java.time.LocalDate.of(2098,1,1));
+                ((Spinner<Integer>)pane.lookup("#results-release-"+key+"-hour")).getValueFactory().setValue(10);
+                ((Spinner<Integer>)pane.lookup("#results-release-"+key+"-minute")).getValueFactory().setValue(key.equals("score")?35:40);
+            }
+            ((Button)pane.lookup("#publication-save")).fire();return null;
+        });
+        await(()->javafx.stage.Window.getWindows().stream().noneMatch(w->w.isShowing()&&w.getScene().getRoot() instanceof DialogPane),"draft popup acknowledged without server write");
         await(()->!progress(),"exact-version preview read completed");click("Tiếp tục");
         await(()->!progress()&&labelText().contains("Approved historical fixture"),"preview resolves exact historical quiz versions");captureAssignment("assignment-form");
         fx(()->{Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Về danh sách bài giao").fire();check(field("Tên bài kiểm tra").getText().equals("Fixture assigned test"),"Inline Back cancellation preserves assignment input");Platform.runLater(()->answerDialog(ButtonType.CANCEL));button("Xác nhận giao bài").fire();check(assignmentBody.get()==null&&!published.get(),"Cancel final confirmation must not create or publish");return null;});
@@ -282,7 +291,7 @@ public final class TeacherBehavior {
         String path=exchange.getRequestURI().getPath(),method=exchange.getRequestMethod();
         String input=new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8),output="[]";int status=200;
         try {
-            if(path.equals("/api/auth/login")){check(method.equals("POST"),"Login method");output="{\"token\":\"fixture-only-teacher-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+TEACHER+"\",\"email\":\"teacher@fixture.invalid\",\"role\":\"TEACHER\"}}";}
+            if((path.equals("/api/auth/login")||path.equals("/api/v2/auth/login"))){check(method.equals("POST"),"Login method");output="{\"token\":\"fixture-only-teacher-token\",\"expiresAt\":\"2099-01-01T00:00:00Z\",\"user\":{\"id\":\""+TEACHER+"\",\"email\":\"teacher@fixture.invalid\",\"role\":\"TEACHER\"}}";}
             else {
                 check("Bearer fixture-only-teacher-token".equals(exchange.getRequestHeaders().getFirst("Authorization")),"Missing teacher session: "+path);
                 if(path.equals("/api/classes")&&method.equals("POST")){check(input.contains("\"name\":\"Fixture class\""),"Class name request");classCreated.set(true);output=group(true);}
@@ -310,7 +319,7 @@ public final class TeacherBehavior {
                     requireString(input,"title","Fixture assigned test");requireString(input,"classId",CLASS_SECOND);requireString(input,"quizId",CLASS);
                     requireString(input,"opensAt",utc("2098-01-01 09:00"));requireString(input,"closesAt",utc("2098-01-01 10:30"));
                     requireString(input,"scoreReleaseAt",utc("2098-01-01 10:35"));requireString(input,"answerReleaseAt",utc("2098-01-01 10:40"));
-                    requireString(input,"answerReleaseMode","AFTER_VALID_SUBMISSION");
+                    requireString(input,"answerReleaseMode","AFTER_ASSIGNMENT_CLOSE");
                     check(input.contains("\"durationMinutes\":35")&&input.contains("\"maxAttempts\":3"),"Assignment duration/max attempts request");
                     check(input.contains("\"studentIds\":[\""+LATEST+"\"]")&&!input.contains(OTHER_STUDENT)&&!input.contains(OLD),"Only explicitly selected current-class recipient must be posted");
                     if(rejectAssignment){status=400;output="{}";}else{assignmentBody.set(input);output=assignment();}
@@ -338,7 +347,7 @@ public final class TeacherBehavior {
     private static String utc(String local){return LocalDateTime.parse(local.replace(' ','T')).atZone(ZoneId.systemDefault()).toInstant().toString();}
     private static void requireString(String body,String key,String value){check(body.contains("\""+key+"\":\""+value+"\""),"Assignment request field mismatch: "+key);}
     private static String manualQuestion(String version,int number,String status,String stem){return question(version,number,status,stem).replace(QUESTION,OTHER_STUDENT).replace(BANK_A,BANK_B);}
-    private static String assignment(){return "{\"id\":\""+ASSIGNMENT+"\",\"classId\":\""+CLASS_SECOND+"\",\"quizId\":\""+CLASS+"\",\"title\":\"Fixture assigned test\",\"opensAt\":\""+utc("2098-01-01 09:00")+"\",\"closesAt\":\""+utc("2098-01-01 10:30")+"\",\"durationMinutes\":35,\"maxAttempts\":3,\"status\":\""+(published.get()?"PUBLISHED":"DRAFT")+"\",\"scoreReleaseAt\":\""+utc("2098-01-01 10:35")+"\",\"answerReleaseAt\":\""+utc("2098-01-01 10:40")+"\",\"answerReleaseMode\":\"AFTER_VALID_SUBMISSION\"}";}
+    private static String assignment(){return "{\"id\":\""+ASSIGNMENT+"\",\"classId\":\""+CLASS_SECOND+"\",\"quizId\":\""+CLASS+"\",\"title\":\"Fixture assigned test\",\"opensAt\":\""+utc("2098-01-01 09:00")+"\",\"closesAt\":\""+utc("2098-01-01 10:30")+"\",\"durationMinutes\":35,\"maxAttempts\":3,\"status\":\""+(published.get()?"PUBLISHED":"DRAFT")+"\",\"scoreReleaseAt\":\""+utc("2098-01-01 10:35")+"\",\"answerReleaseAt\":\""+utc("2098-01-01 10:40")+"\",\"answerReleaseMode\":\"AFTER_ASSIGNMENT_CLOSE\"}";}
     private static String bank(String id,String name){return "{\"id\":\""+id+"\",\"name\":\""+name+"\",\"archivedAt\":null,\"createdAt\":\""+NOW+"\"}";}
     private static String question(String version,int number,String approval,String stem){return "{\"questionId\":\""+QUESTION+"\",\"versionId\":\""+version+"\",\"bankId\":\""+BANK_A+"\",\"versionNo\":"+number+",\"stem\":\""+stem+"\",\"subjectId\":null,\"topicId\":null,\"difficulty\":\"MEDIUM\",\"approvalStatus\":\""+approval+"\",\"origin\":\"MANUAL\",\"options\":[{\"id\":\""+OLD+"\",\"position\":1,\"text\":\"First\",\"correct\":true},{\"id\":\""+LATEST+"\",\"position\":2,\"text\":\"Second\",\"correct\":false}]}";}
 }
