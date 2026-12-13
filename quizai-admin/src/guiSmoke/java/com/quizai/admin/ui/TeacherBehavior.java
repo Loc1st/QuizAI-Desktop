@@ -211,6 +211,7 @@ public final class TeacherBehavior {
         check(!fx(()->hasCheckBox("first-class@fixture.invalid")),"Changing class must remove stale recipient controls");
         fx(()->{
             field("Tên bài kiểm tra").setText("Fixture assigned test");
+            checkBox("Mở ngay khi giao bài").fire();checkBox("Tự động đóng sau khoảng thời gian mở bài").fire();
             field("Mở: yyyy-MM-dd HH:mm").setText("2098-01-01 09:00");
             field("Đóng: yyyy-MM-dd HH:mm").setText("2098-01-01 10:30");
             setSpinner("teacher-assignment-duration",35);setSpinner("teacher-assignment-max-attempts",3);
@@ -222,7 +223,7 @@ public final class TeacherBehavior {
         fx(()->{
             DialogPane pane=javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).map(w->w.getScene().getRoot()).filter(DialogPane.class::isInstance).map(DialogPane.class::cast).findFirst().orElseThrow();
             for(String key:List.of("score","answer")){
-                ((ComboBox<?>)pane.lookup("#results-release-"+key+"-choice")).getSelectionModel().select(3);
+                ComboBox<?> choice=(ComboBox<?>)pane.lookup("#results-release-"+key+"-choice");for(int i=0;i<choice.getItems().size();i++)if(choice.getItems().get(i).toString().equals("Hẹn lịch công bố"))choice.getSelectionModel().select(i);
                 ((DatePicker)pane.lookup("#results-release-"+key+"-date")).setValue(java.time.LocalDate.of(2098,1,1));
                 ((Spinner<Integer>)pane.lookup("#results-release-"+key+"-hour")).getValueFactory().setValue(10);
                 ((Spinner<Integer>)pane.lookup("#results-release-"+key+"-minute")).getValueFactory().setValue(key.equals("score")?35:40);
@@ -265,8 +266,8 @@ public final class TeacherBehavior {
     private static void selectBank(String id) throws Exception {fx(()->{ComboBox<?> filter=combo("teacher-bank-filter");for(int i=0;i<filter.getItems().size();i++)if(Objects.equals(((Bank)filter.getItems().get(i)).id(),UUID.fromString(id))){filter.getSelectionModel().select(i);return null;}throw new AssertionError("Bank missing: "+id);});}
     private static void click(String text) throws Exception {fx(()->{Button value=button(text);check(!value.isDisabled(),"Button disabled: "+text);value.fire();return null;});}
     private static TextField field(String prompt){return nodes(TextField.class).stream().filter(f->prompt.equals(f.getPromptText())).findFirst().orElseThrow();}
-    private static boolean hasButton(String text){return nodes(Button.class).stream().anyMatch(b->b.getText().equals(text));}
-    private static Button button(String text){return nodes(Button.class).stream().filter(b->b.getText().equals(text)).findFirst().orElseThrow(()->new AssertionError("Missing button: "+text));}
+    private static boolean hasButton(String text){return nodes(Button.class).stream().anyMatch(b->(b.getText().equals(text)||text.equals("Tiếp tục")&&b.getText().equals("Kiểm tra & giao")));}
+    private static Button button(String text){return nodes(Button.class).stream().filter(b->(b.getText().equals(text)||text.equals("Tiếp tục")&&b.getText().equals("Kiểm tra & giao"))).findFirst().orElseThrow(()->new AssertionError("Missing button: "+text));}
     private static boolean hasCombo(String id){return nodes(ComboBox.class).stream().anyMatch(c->id.equals(c.getId()));}
     private static ComboBox<?> combo(String id){return nodes(ComboBox.class).stream().filter(c->id.equals(c.getId())).findFirst().orElseThrow();}
     private static boolean hasSelection(String id){return nodes(CheckBox.class).stream().anyMatch(c->("teacher-select-version-"+id).equals(c.getId()));}

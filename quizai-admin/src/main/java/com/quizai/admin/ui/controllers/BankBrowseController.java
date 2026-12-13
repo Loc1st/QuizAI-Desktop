@@ -49,7 +49,9 @@ public final class BankBrowseController extends AsyncController {
                 super.updateItem(q,empty);setText(null);setGraphic(null);if(empty||q==null)return;
                 Label stem=label(q.stem().length()>220?q.stem().substring(0,220)+"…":q.stem(),"qa-body");stem.setMinWidth(0);stem.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(stem,Priority.ALWAYS);
                 Label badge=badge(q);badge.setMinWidth(Region.USE_PREF_SIZE);
-                HBox row=new HBox(16,stem,badge);row.setAlignment(Pos.CENTER_LEFT);row.prefWidthProperty().bind(questions.widthProperty().subtract(48));setGraphic(row);setAccessibleText(q.stem()+", "+BankBrowseModel.difficulty(q.difficulty()));
+                Label metadata=label(name(q.subjectId(),subjects,"Chưa phân loại")+" · "+name(q.topicId(),topics,"Chưa phân loại")+" · "+("APPROVED".equals(q.approvalStatus())?"Đã duyệt":"Chờ duyệt")+" · "+("AI".equals(q.origin())?"AI":"Thủ công"),"qa-secondary");
+                VBox info=new VBox(6,stem,metadata);info.setMinWidth(0);HBox.setHgrow(info,Priority.ALWAYS);
+                HBox row=new HBox(16,info,badge);row.setAlignment(Pos.CENTER_LEFT);row.prefWidthProperty().bind(questions.widthProperty().subtract(48));setGraphic(row);setAccessibleText(q.stem()+", "+BankBrowseModel.difficulty(q.difficulty()));
             }
         });
         questions.setOnMouseClicked(e->{Question q=questions.getSelectionModel().getSelectedItem();if(q!=null)details(q);});
@@ -86,10 +88,10 @@ public final class BankBrowseController extends AsyncController {
         for(VBox panel:List.of(panel("Môn học",subjectButtons),panel("Chương / Chuyên đề",chapterButtons),panel("Thẻ phân loại",new VBox(12,label("Độ khó","qa-secondary"),levelButtons)))){
             panel.setMinWidth(0);panel.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(panel,Priority.ALWAYS);panel.prefWidthProperty().bind(panels.widthProperty().subtract(24).divide(3));panels.getChildren().add(panel);
         }
-        Button edit=action("Soạn / sửa trong Tạo bộ đề",()->compose.accept(opened));edit.getStyleClass().add("qa-primary");
+        Button edit=action("+ Thêm câu hỏi",()->compose.accept(null));edit.getStyleClass().add("qa-primary");
         HBox context=new HBox(16,new VBox(8,scope,chips),edit);HBox.setHgrow(context.getChildren().getFirst(),Priority.ALWAYS);context.setAlignment(Pos.CENTER_LEFT);
         VBox listing=new VBox(12,count,questions);VBox.setVgrow(questions,Priority.ALWAYS);content.setCenter(listing);body.getChildren().add(content);VBox.setVgrow(body,Priority.ALWAYS);body.widthProperty().addListener((p,o,n)->placeDetail());
-        workspace.getChildren().setAll(header,panels,context,body);classify();display();
+        workspace.getChildren().setAll(header,label("Quản lý và tái sử dụng câu hỏi theo môn học và chương.","qa-secondary"),panels,context,body);classify();display();
     }
     private VBox panel(String title,Node child){
         ScrollPane scroll=new ScrollPane(child);scroll.setFitToWidth(true);scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);scroll.setMinHeight(0);VBox.setVgrow(scroll,Priority.ALWAYS);

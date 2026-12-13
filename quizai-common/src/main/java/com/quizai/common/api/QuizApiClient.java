@@ -364,6 +364,15 @@ public final class QuizApiClient {
     private static ApiException invalidResponse() { return new ApiException(0, "Phản hồi máy chủ không hợp lệ. Vui lòng thử lại."); }
     static String apiErrorMessage(String path,int status,String body) {
         // Fixed public copy only. Never echo a provider body, prompt, SQL or credential.
+        if(path.startsWith("/api/v2/teacher/questions")||path.equals("/api/v2/teacher/banks")){
+            String code="";try{if(body!=null&&body.length()<4096)code=new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("code").asText("");}catch(Exception ignored){}
+            String specific=switch(code){
+                case "SUBJECT_BANK_MAPPING_CONFLICT" -> "Nơi lưu câu hỏi của môn bị trùng hoặc đã lưu trữ. Dữ liệu cũ vẫn được giữ; liên hệ người quản lý dự án.";
+                case "SUBJECT_REQUIRED", "SUBJECT_INACTIVE" -> "Chọn môn học đang hoạt động trước khi lưu câu hỏi.";
+                case "BANK_NAME_RESERVED" -> "Tên ngân hàng này dành riêng cho hệ thống. Chọn một tên khác.";
+                default -> null;
+            };if(specific!=null)return specific;
+        }
         if(path.startsWith("/api/v2/ai/") || path.equals("/api/v2/teacher/generation/preview")) {
             String code="";
             try { if(body!=null && body.length()<4096) code=new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("code").asText(""); }

@@ -35,6 +35,7 @@ public class TeacherExamService {
         role(p,"TEACHER");
         if (request == null) throw new ApiException(400,"Bank is required");
         String name = text(request.name(),200);
+        if(SubjectQuestionBankResolver.reserved(name))throw new ApiException(400,"BANK_NAME_RESERVED","Tên ngân hàng này dành riêng cho hệ thống.");
         db.lock();
         UUID id = UUID.randomUUID();
         db.jdbc().update("INSERT INTO question_banks(id,owner_teacher_id,name) VALUES (?,?,?)",id,p.userId(),name);
@@ -76,14 +77,15 @@ public class TeacherExamService {
     public Question createQuestion(SessionPrincipal p, QuestionRequest request) {
         role(p,"TEACHER");
         validateQuestion(request);
-        if (request.bankId() == null) throw new ApiException(400,"A teacher question bank is required");
         db.lock();
-        db.exists("SELECT id FROM question_banks WHERE id=? AND owner_teacher_id=? AND archived_at IS NULL",request.bankId(),p.userId());
         validateCatalog(request);
         if(request.sourceDocumentId()!=null)db.exists("SELECT id FROM documents WHERE id=? AND owner_id=? AND deleted_at IS NULL AND extraction_status='READY'",request.sourceDocumentId(),p.userId());
+        UUID bankId=request.bankId();
+        if(bankId==null)bankId=new SubjectQuestionBankResolver(db.jdbc()).resolve(p,request.subjectId());
+        else db.exists("SELECT id FROM question_banks WHERE id=? AND owner_teacher_id=? AND archived_at IS NULL",bankId,p.userId());
         UUID questionId = UUID.randomUUID();
         db.jdbc().update("INSERT INTO questions(id,owner_id,bank_id,source_document_id,origin) VALUES (?,?,?,?,?)",
-                questionId,p.userId(),request.bankId(),request.sourceDocumentId(),request.origin()==null?"MANUAL":request.origin());
+                questionId,p.userId(),bankId,request.sourceDocumentId(),request.origin()==null?"MANUAL":request.origin());
         return insertVersion(p,questionId,1,request);
     }
 
@@ -160,6 +162,8 @@ public class TeacherExamService {
 
     public Assignment createAssignment(SessionPrincipal p, AssignmentRequest request) {
         role(p,"TEACHER");
+        if(request!=null&&Boolean.TRUE.equals(request.openImmediately()))db.lock();
+        request=AssignmentScheduling.resolve(request,request!=null&&Boolean.TRUE.equals(request.openImmediately())?db.now():Instant.EPOCH);
         validateAssignment(request);
         db.lock();
         db.exists("SELECT id FROM classes WHERE id=? AND teacher_id=?",request.classId(),p.userId());

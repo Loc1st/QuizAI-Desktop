@@ -28,7 +28,10 @@ public final class ExamDtos {
     public record AssignmentRequest(UUID classId, UUID quizId, String title, Instant opensAt,
                                     Instant closesAt, Integer durationMinutes, Integer maxAttempts,
                                     Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode,
-                                    List<UUID> studentIds) {}
+                                    List<UUID> studentIds, Boolean openImmediately, Integer closesAfterMinutes,
+                                    String scoreTiming, String answerTiming) {
+        public AssignmentRequest(UUID c,UUID q,String t,Instant o,Instant end,Integer d,Integer max,Instant score,Instant answers,String mode,List<UUID> students){this(c,q,t,o,end,d,max,score,answers,mode,students,null,null,null,null);}
+    }
     public record ReleasesRequest(Instant scoreReleaseAt, Instant answerReleaseAt, String answerReleaseMode,
                                   boolean publishScoreNow, boolean publishAnswersNow) {
         public ReleasesRequest(Instant score, Instant answers, String mode) { this(score,answers,mode,false,false); }

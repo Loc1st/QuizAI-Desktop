@@ -35,7 +35,6 @@ public final class QuizBuilderController extends AsyncController {
     private UUID editingQuizId;
     private List<CatalogItem> subjects=List.of(), topics=List.of();
     private UUID subjectId, topicId;
-    private Bank preferredBank;
     private String sourceMode="CHOOSE";
     private TeacherAuthoringApiClient authoring;
     private final List<TeacherAuthoringApiClient.Item> pendingItems=new ArrayList<>();
@@ -46,8 +45,16 @@ public final class QuizBuilderController extends AsyncController {
     private final Map<UUID,Integer> savedPreviewOrder=new HashMap<>();
     private int previewBase;
     private boolean sourceDirty;
+    private AiReviewWorkspace aiReview;
+    private VBox aiSetup;
+    private Button aiGenerate;
+    private Button reviewSave;
+    private Label saveReason;
+    private final Set<UUID> selectedForRemoval=new HashSet<>();
 
     private Question bankEntry;
+    private boolean newBankQuestion;
+    public void configure(QuizApiClient api,Runnable expired,Consumer<UUID> assign,Question entry,boolean createQuestion){newBankQuestion=createQuestion;configure(api,expired,assign,entry);}
     public void configure(QuizApiClient api,Runnable expired,Consumer<UUID> assign,Question entry) {
         bankEntry=entry;configure(api,expired,assign);
     }
@@ -60,8 +67,10 @@ public final class QuizBuilderController extends AsyncController {
         feedback.managedProperty().bind(feedback.textProperty().isNotEmpty());feedback.visibleProperty().bind(feedback.managedProperty());
         titleError.managedProperty().bind(titleError.textProperty().isNotEmpty());titleError.visibleProperty().bind(titleError.managedProperty());
         title.setId("quiz-title"); title.setMaxWidth(Double.MAX_VALUE);
-        title.textProperty().addListener((p,o,n)->dirty=true);
-        if(bankEntry==null)list();
+        title.textProperty().addListener((p,o,n)->{dirty=true;updateAiSave();});
+        feedback.textProperty().addListener((p,o,n)->updateAiSave());
+        if(bankEntry==null&&newBankQuestion){resetDraft();sourceMode="MANUAL";manualMode=true;render();loadBanks();}
+        else if(bankEntry==null)list();
         else {
             Question entry=bankEntry;
             run(()->v2.banks().thenCompose(b->{banks=b;return v2.subjects();})
@@ -137,9 +146,9 @@ public final class QuizBuilderController extends AsyncController {
     private void resetDraft() {
         composing=true; saved=null; selected.clear(); replacements.clear(); title.setText(""); dirty=false; editingDirty=false;
         editingQuizId=null;uncertain=false; step=1; manual=null; editorHost.getChildren().clear(); manualMode=false; filter=null; search="";
-        sourceMode="CHOOSE";subjectId=null;topicId=null;topics=List.of();preferredBank=null;
+        sourceMode="CHOOSE";subjectId=null;topicId=null;topics=List.of();
         pendingItems.clear();previewOrder.clear();savedPreviewOrder.clear();sourceDocumentId=null;editingPending=null;previewOrigin="MANUAL";
-        sourceDirty=false;
+        sourceDirty=false;aiReview=null;aiSetup=null;selectedForRemoval.clear();reviewSave=null;saveReason=null;aiGenerate=null;
     }
     private record ExistingQuiz(List<Bank> banks,List<Question> versions){}
     private void edit(Quiz quiz) {
@@ -165,14 +174,15 @@ public final class QuizBuilderController extends AsyncController {
     }
     private void render() {
         if(step==1&&"CHOOSE".equals(sourceMode)){methodChoice();return;}
-        count.setText("Đã thêm "+selected.size()+" câu hỏi · Đã duyệt: "+selected.stream().filter(QuizBuilderController::approved).count()+" · Chờ duyệt: "+selected.stream().filter(q->!approved(q)).count());
+        count.setText("Đã thêm "+selected.size()+" câu hỏi · Đã duyệt: "+selected.stream().filter(QuizBuilderController::approved).count()+" · Chờ duyệt: "+selected.stream().filter(q->!approved(q)).count()+" · Không hợp lệ: "+selected.stream().filter(q->!validExisting(q)).count());
         Label titleLabel=label("Tên bộ đề *","small-heading");titleLabel.setLabelFor(title);
         workspace.getChildren().setAll(label(step==2?"Kiểm tra & lưu":editingQuizId==null?(manualMode?"Tạo bộ đề – Tạo thủ công":"Tạo bộ đề"):"Chỉnh sửa bộ đề", "page-title"),
             stepper(step), titleLabel,title,titleError,count);
         if(step==1&&manualMode&&"MANUAL".equals(sourceMode))workspace.getChildren().removeAll(titleLabel,title,titleError);
+        if(step==1&&"AI".equals(sourceMode)&&selected.isEmpty())workspace.getChildren().remove(count);
         if(step==1){
             if(!selected.isEmpty()){VBox added=new VBox(6);for(int i=0;i<selected.size();i++){Question q=selected.get(i);added.getChildren().add(new FlowPane(8,8,label((i+1)+". "+shortStem(q)+" · "+status(q),"caption"),button("Sửa câu "+(i+1),()->{if(editingDirty&&!discardEditor())return;manualMode=true;editorHost.getChildren().setAll(questionEditor(q));editingDirty=false;sourceView();}),button("Bỏ khỏi bộ đề "+(i+1),()->{selected.remove(q);dirty=true;render();sourceView();})));}TitledPane addedPane=new TitledPane("Câu đã thêm vào bộ đề ("+selected.size()+")",added);addedPane.setExpanded(false);workspace.getChildren().add(addedPane);}
-            Button back=button("Quay lại phương thức",()->{if((editingDirty||sourceDirty||!pendingItems.isEmpty())&&!discardEditor())return;manual=null;editorHost.getChildren().clear();editingDirty=false;sourceDirty=false;pendingItems.clear();sourceMode="CHOOSE";render();});
+            Button back=button("Quay lại phương thức",()->{if((editingDirty||sourceDirty||!pendingItems.isEmpty())&&!discardEditor())return;manual=null;editorHost.getChildren().clear();editingDirty=false;sourceDirty=false;pendingItems.clear();aiReview=null;aiSetup=null;sourceMode="CHOOSE";render();});
             workspace.getChildren().addFirst(back);workspace.getChildren().add(source);
             Label nextHint=label("AI".equals(sourceMode)?"Tạo câu hỏi xem trước, kiểm tra nội dung rồi tiếp tục.":"Thêm câu hỏi vào bộ đề trước khi tiếp tục.","caption");
             nextHint.setMaxWidth(420);
@@ -180,12 +190,15 @@ public final class QuizBuilderController extends AsyncController {
             if(manualMode&&"MANUAL".equals(sourceMode)){Node backNode=workspace.getChildren().removeFirst(),titleNode=workspace.getChildren().removeFirst(),stepNode=workspace.getChildren().removeFirst();Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);workspace.getChildren().addFirst(titleNode);workspace.getChildren().addFirst(row(backNode,space,stepNode));}
 
         } else {
+            if(aiReview!=null){workspace.getChildren().removeAll(count,titleLabel,title);TitledPane info=collapsed("Tên bộ đề: "+title.getText(),new VBox(6,titleLabel,title));workspace.getChildren().add(info);}
             renderReview();
             Button save=primary(editingQuizId==null?"Lưu bộ đề":"Lưu thay đổi",this::save);
+            reviewSave=save;saveReason=label("","feedback");saveReason.setMaxWidth(460);
             save.setDisable(selected.isEmpty()||!pendingItems.isEmpty()||selected.stream().anyMatch(q->!approved(q))||uncertain||editingDirty);
             if(save.isDisabled())save.setTooltip(new Tooltip(uncertain?"Tải lại danh sách để kiểm tra kết quả lần lưu trước.":"Cần ít nhất một câu đã duyệt; lưu hoặc hủy nội dung đang sửa và duyệt mọi bản nháp."));
             workspace.getChildren().addAll(review,editorHost);
-            footer.getChildren().setAll(button("Quay lại",()->{step=1;render();sourceView();}),save);
+            footer.getChildren().setAll(button("Quay lại",()->{step=1;render();sourceView();}),saveReason,save);
+            updateAiSave();
             if(uncertain)workspace.getChildren().addAll(label("Chưa xác định máy chủ đã lưu hay chưa. Kiểm tra danh sách trước khi tạo lại để tránh trùng.","feedback"),button("Kiểm tra danh sách bộ đề",this::reconcile));
         }
     }
@@ -196,28 +209,27 @@ public final class QuizBuilderController extends AsyncController {
     }
     private HBox stepper(int current){
         HBox steps=new HBox(12);steps.setFillHeight(false);steps.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        for(int i=1;i<=2;i++){Label circle=label(String.valueOf(i),i==current?"quiz-step-active":"quiz-step-circle");Label text=label(i==1?"Tạo bộ đề":"Kiểm tra & lưu",i==current?"small-heading":"muted");steps.getChildren().add(row(circle,text));if(i==1){Region line=new Region();line.getStyleClass().add("quiz-step-line");line.setPrefSize(100,2);steps.getChildren().add(line);}}
+        for(int i=1;i<=2;i++){Label circle=label(String.valueOf(i),i==current?"quiz-step-active":"quiz-step-circle");Label text=label(i==1?"Thiết lập":"Kiểm tra & lưu",i==current?"small-heading":"muted");steps.getChildren().add(row(circle,text));if(i==1){Region line=new Region();line.getStyleClass().add("quiz-step-line");line.setPrefSize(100,2);steps.getChildren().add(line);}}
         return steps;
     }
     private void methodChoice(){
         GridPane methods=new GridPane();methods.setHgap(16);methods.setVgap(12);methods.setId("quiz-methods");
-        String[] names={"Tạo thủ công","Nhập từ PDF","Tạo bằng AI"},modes={"MANUAL","PDF","AI"},icons={"clipboard","file","spark"};
-        String[] descriptions={"Tự soạn câu hỏi, chọn môn học, chương và nội dung theo ý muốn.","Tải lên đề PDF có lớp văn bản để trích xuất câu hỏi, sau đó kiểm tra và xác nhận.","Tạo câu hỏi theo môn, chương và yêu cầu của bạn. Chỉ thực hiện khi Gemini khả dụng."};
-        for(int i=0;i<3;i++){
-            ColumnConstraints column=new ColumnConstraints();column.setPercentWidth(100.0/3);column.setHgrow(Priority.ALWAYS);methods.getColumnConstraints().add(column);
+        String[] names={"Tạo bằng AI","Tạo thủ công","Từ ngân hàng câu hỏi","Nhập từ PDF"},modes={"AI","MANUAL","BANK","PDF"},icons={"spark","clipboard","layers","file"};
+        String[] descriptions={"Tạo câu hỏi theo môn, chương và yêu cầu của bạn. Kiểm tra nội dung trước khi duyệt.","Tự soạn nội dung, phương án và đáp án theo môn học.","Tái sử dụng câu hỏi đã lưu. Không tạo bản sao câu hỏi.","Nhập PDF có lớp văn bản, phân loại và kiểm tra các câu trích xuất."};
+        for(int i=0;i<4;i++){
+            if(i<2){ColumnConstraints column=new ColumnConstraints();column.setPercentWidth(50);column.setHgrow(Priority.ALWAYS);methods.getColumnConstraints().add(column);}
             String mode=modes[i];Label heading=label(names[i],"quiz-method-title"),description=label(descriptions[i],"muted");description.setMaxWidth(300);description.setMinHeight(64);description.setAlignment(javafx.geometry.Pos.TOP_CENTER);description.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
             Button cta=primary(names[i],()->chooseSource(mode));cta.setMaxWidth(Double.MAX_VALUE);cta.setMinWidth(0);
-            VBox card=new VBox(16,iconTile(icons[i],80),heading,description,cta);card.setAlignment(javafx.geometry.Pos.CENTER);card.setMinWidth(0);card.getStyleClass().addAll("card","qa-method-card");methods.add(card,i,0);
+            VBox card=new VBox(10,iconTile(icons[i],48),heading,description,cta);card.setAlignment(javafx.geometry.Pos.CENTER);card.setMinWidth(0);card.getStyleClass().addAll("card","qa-method-card");methods.add(card,i%2,i/2);
         }
         Label question=label("Bạn muốn tạo bộ đề theo cách nào?","quiz-choice-title");question.setMaxWidth(Double.MAX_VALUE);question.setAlignment(javafx.geometry.Pos.CENTER);
-        Button bank=button("Từ ngân hàng câu hỏi có sẵn",()->{sourceMode="MANUAL";manualMode=false;render();sourceView();});bank.setGraphic(icon("layers"));HBox bankRow=row(bank);bankRow.setAlignment(javafx.geometry.Pos.CENTER);
-        VBox panel=card(question,methods,bankRow);panel.getStyleClass().add("quiz-choice-panel");
-        workspace.getChildren().setAll(button("Quay lại",()->{if(confirmLeave()){composing=false;list();}}),label("Tạo bộ đề","page-title"),stepper(1),panel);footer.getChildren().clear();
+        VBox panel=new VBox(16,question,methods);panel.getStyleClass().add("quiz-choice-panel");
+        workspace.getChildren().setAll(button("Quay lại",()->{if(confirmLeave()){composing=false;list();}}),label("Tạo bộ đề","page-title"),panel);footer.getChildren().clear();
     }
     private void chooseSource(String mode){
         if(mode.equals(sourceMode)){if("MANUAL".equals(mode)){manualMode=true;sourceView();}return;}
         if((sourceDirty||editingDirty||!pendingItems.isEmpty())&&!discardEditor())return;
-        manual=null;editorHost.getChildren().clear();pendingItems.clear();editingPending=null;editingDirty=false;sourceDirty=false;
+        manual=null;editorHost.getChildren().clear();pendingItems.clear();editingPending=null;editingDirty=false;sourceDirty=false;aiReview=null;aiSetup=null;
         sourceDocumentId=null;previewOrigin="MANUAL";sourceMode=mode;manualMode="MANUAL".equals(mode);render();sourceView();
     }
     private void continueDraft() {
@@ -230,7 +242,7 @@ public final class QuizBuilderController extends AsyncController {
         titleError.setText(title.getText().trim().isEmpty()||title.getText().trim().length()>200?"Nhập tên bộ đề từ 1 đến 200 ký tự.":"");
         if(!titleError.getText().isEmpty()){title.requestFocus();return false;}
         if((selected.isEmpty()&&pendingItems.isEmpty())||selected.size()+pendingItems.size()>200){feedback.setText("Thêm từ 1 đến 200 câu hỏi.");return false;}
-        if(saving&&(editingDirty||selected.stream().anyMatch(q->!approved(q)))){feedback.setText("Lưu nội dung đang sửa và duyệt các câu hỏi nháp trước.");return false;}
+        if(saving&&(editingDirty||selected.stream().anyMatch(q->!approved(q)||!validExisting(q)))){feedback.setText("Lưu nội dung đang sửa, kiểm tra câu không hợp lệ và duyệt các câu hỏi nháp trước.");return false;}
         return true;
     }
     private void sourceView() {
@@ -245,15 +257,12 @@ public final class QuizBuilderController extends AsyncController {
             if(activeClassification!=null){footer.getChildren().remove(activeClassification);footer.getChildren().addFirst(activeClassification);}
             return;
         }
-        ComboBox<Bank> bank=bankCombo();bank.setPromptText("Tất cả ngân hàng");
-        banks.stream().filter(b->b.id().equals(filter)).findFirst().ifPresent(bank::setValue);
         TextField find=field("Tìm câu hỏi");find.setText(search);
         VBox rows=new VBox(10); rows.setId("quiz-bank-questions");
         Runnable display=()->{rows.getChildren().clear();for(Question q:questions)if(q.stem().toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT)))rows.getChildren().add(bankQuestion(q));if(rows.getChildren().isEmpty())rows.getChildren().add(label("Chưa có câu hỏi phù hợp.","muted"));};
         find.textProperty().addListener((p,o,n)->{search=n;display.run();});
-        bank.setOnAction(e->{filter=bank.getValue()==null?null:bank.getValue().id();run(()->v2.questions(filter),v->{questions=v;display.run();});});
-        source.getChildren().setAll(label("Tên bộ đề *","small-heading"),title,titleError,button("Tự soạn",()->{manualMode=true;sourceView();}),button("Chọn theo môn / chương",()->source.getChildren().setAll(new com.quizai.admin.ui.components.QuestionPicker(v2,onExpired,values->{values.forEach(this::add);render();sourceView();}))),bank,find,button("Tất cả ngân hàng",()->{filter=null;sourceView();}),button("Thử tải lại câu hỏi",this::sourceView),rows);
-        run(()->v2.questions(filter),v->{questions=v;display.run();});
+        source.getChildren().setAll(label("Tên bộ đề *","small-heading"),title,titleError,button("Tự soạn",()->{manualMode=true;sourceView();}),button("Chọn theo môn / chương",()->source.getChildren().setAll(new com.quizai.admin.ui.components.QuestionPicker(v2,onExpired,values->{values.forEach(this::add);render();sourceView();}))),find,button("Thử tải lại câu hỏi",this::sourceView),rows);
+        run(()->v2.questions(null),v->{questions=v;display.run();});
     }
     private VBox bankQuestion(Question q) {
         VBox history=new VBox(8);
@@ -273,10 +282,27 @@ public final class QuizBuilderController extends AsyncController {
     private void add(Question q) {if(!contains(q.versionId())&&selected.size()<200){selected.add(q);dirty=true;}else if(selected.size()>=200)feedback.setText("Mỗi bộ đề tối đa 200 câu.");}
     private void renderReview() {
         review.getChildren().clear();
-        if(!pendingItems.isEmpty())review.getChildren().add(previewList());
+        if(aiReview==null&&!selected.isEmpty()){
+            FlowPane actions=new FlowPane(8,8,button("Duyệt tất cả câu hỏi hợp lệ",this::approveSelected),button("Chọn tất cả",()->{selected.forEach(q->selectedForRemoval.add(q.versionId()));render();}),button("Xóa câu hỏi đã chọn",()->{
+                long n=selected.stream().filter(q->selectedForRemoval.contains(q.versionId())).count();if(n==0)return;
+                Alert confirm=new Alert(Alert.AlertType.CONFIRMATION,"Bỏ "+n+" câu khỏi bộ đề đang tạo? Câu hỏi trong ngân hàng vẫn được giữ.",ButtonType.CANCEL,ButtonType.OK);confirm.initOwner(workspace.getScene().getWindow());
+                confirm.getDialogPane().getStyleClass().addAll("qa-design","quiz-catalog-dialog");confirm.getDialogPane().getStylesheets().add(getClass().getResource("/css/quizai-design.css").toExternalForm());
+                if(confirm.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK){selected.removeIf(q->selectedForRemoval.contains(q.versionId()));selectedForRemoval.clear();dirty=true;render();}
+            }),button("Mở rộng tất cả",()->review.getChildren().stream().filter(TitledPane.class::isInstance).map(TitledPane.class::cast).forEach(p->p.setExpanded(true))),button("Thu gọn tất cả",()->review.getChildren().stream().filter(TitledPane.class::isInstance).map(TitledPane.class::cast).forEach(p->p.setExpanded(false))));
+            actions.getStyleClass().add("ai-review-toolbar");review.getChildren().add(actions);
+        }
+        if(aiReview!=null){
+            if("PDF".equals(sourceMode)){
+                CatalogSelection classification=catalog(subjectId,topicId,false);
+                review.getChildren().add(collapsed("Môn / chương cho các câu nhập từ PDF",classification));
+                review.getChildren().add(button("Áp dụng phân loại cho câu chưa lưu",()->{if(classification.subject.getValue()==null||classification.topic.getValue()==null){feedback.setText("Chọn môn và chương để phân loại câu hỏi.");return;}if(editingDirty&&!editorHost.getChildren().isEmpty()&&!discardEditor())return;editorHost.getChildren().clear();editingDirty=false;subjectId=classification.subject.getValue().id();topicId=classification.topic.getValue().id();for(var draft:aiReview.drafts)if(draft.persisted==null){var i=draft.item;draft.item=new TeacherAuthoringApiClient.Item(i.sourceIndex(),i.stem(),i.options(),subjectId,topicId,i.difficulty(),i.warnings());draft.confirmed=false;}aiReview.catalog(subjects,topics);}));
+            }
+            review.getChildren().add(aiReview);
+        }
+        if(aiReview==null&&!pendingItems.isEmpty())review.getChildren().add(previewList());
         for(int i=0;i<selected.size();i++){
             Question q=selected.get(i);int index=i;
-            VBox details=new VBox(8);
+            VBox details=new VBox(8);showDetails(details,q);
             Button up=button("Lên",()->move(index,-1)),down=button("Xuống",()->move(index,1));up.setDisable(i==0||!pendingItems.isEmpty());down.setDisable(i==selected.size()-1||!pendingItems.isEmpty());
             FlowPane actions=new FlowPane(10,8,button("Xem",()->showDetails(details,q)),button("Sửa",()->{
                 if(editingDirty&&!discardEditor())return;
@@ -296,8 +322,14 @@ public final class QuizBuilderController extends AsyncController {
                 }));details.getChildren().add(approve);
             }));
             Label approval=label(approved(q)?"Đã duyệt":"Chờ duyệt","qa-badge");approval.getStyleClass().add(approved(q)?"qa-easy":"qa-medium");approval.setWrapText(false);approval.setMinWidth(100);
-            VBox reviewRow=card(row(label((i+1)+". "+shortStem(q),"small-heading"),approval),label(status(q)+" · "+BankBrowseModel.difficulty(q.difficulty())+" · "+topics.stream().filter(t->t.id().equals(q.topicId())).map(CatalogItem::name).findFirst().orElse("Chưa phân loại"),"caption"),actions,details);reviewRow.getStyleClass().add("quiz-review-row");review.getChildren().add(reviewRow);
+            CheckBox choose=new CheckBox("Chọn câu "+(i+1));choose.setSelected(selectedForRemoval.contains(q.versionId()));choose.setOnAction(e->{if(choose.isSelected())selectedForRemoval.add(q.versionId());else selectedForRemoval.remove(q.versionId());});
+            VBox reviewRow=card(row(choose,approval),label(status(q)+" · "+BankBrowseModel.difficulty(q.difficulty())+" · "+topics.stream().filter(t->t.id().equals(q.topicId())).map(CatalogItem::name).findFirst().orElse("Chưa phân loại"),"caption"),details,actions);reviewRow.getStyleClass().add("quiz-review-row");TitledPane question=new TitledPane("Câu "+(i+1)+". "+shortStem(q),reviewRow);question.setExpanded(true);review.getChildren().add(question);
         }
+    }
+    private void approveSelected(){
+        if(isBusy())return;Map<UUID,Question> acknowledgements=new LinkedHashMap<>();List<Question> pending=selected.stream().filter(q->!approved(q)&&validExisting(q)).toList();if(pending.isEmpty())return;
+        Runnable apply=()->{for(Question q:acknowledgements.values()){int at=0;for(int i=0;i<selected.size();i++)if(selected.get(i).versionId().equals(q.versionId())){at=i;break;}UUID old=replacements.remove(q.versionId());if(old!=null)for(int i=0;i<selected.size();i++)if(selected.get(i).versionId().equals(old)){at=i;break;}selected.removeIf(v->v.versionId().equals(q.versionId())||Objects.equals(v.versionId(),old));selected.add(Math.min(at,selected.size()),q);}dirty=true;render();};
+        run(()->{java.util.concurrent.CompletableFuture<Void> chain=java.util.concurrent.CompletableFuture.completedFuture(null);for(Question q:pending)chain=chain.thenCompose(ignore->v2.approve(q).thenAccept(ack->{if(!approved(ack)||!ack.questionId().equals(q.questionId())||!ack.versionId().equals(q.versionId()))throw new IllegalStateException("Approval ACK mismatch");acknowledgements.put(q.versionId(),ack);}));return chain;},ignored->apply.run(),failure->{apply.run();feedback.setText("Chưa duyệt được toàn bộ. Các xác nhận máy chủ đã nhận vẫn được giữ; kiểm tra lại từng câu.");});
     }
     private void move(int index,int delta){Collections.swap(selected,index,index+delta);dirty=true;render();}
     private void showDetails(VBox host,Question q){host.getChildren().setAll(label(q.stem(),"small-heading"));for(QuestionOption o:q.options())host.getChildren().add(label(o.position()+". "+o.text()+(o.correct()?" — Đáp án đúng":""),"muted"));}
@@ -305,21 +337,12 @@ public final class QuizBuilderController extends AsyncController {
     private VBox questionEditor(Question previous) { return questionEditor(previous,null); }
     private VBox questionEditor(Question previous,TeacherAuthoringApiClient.Item seed) {
         final UUID seedDocument=sourceDocumentId;final String seedOrigin=previewOrigin;
-        ComboBox<Bank> bank=bankCombo();bank.setPromptText("Ngân hàng lưu câu *");
-        if(previous==null&&preferredBank!=null)bank.setValue(preferredBank);
-        if(previous!=null){banks.stream().filter(b->b.id().equals(previous.bankId())).findFirst().ifPresent(bank::setValue);bank.setDisable(true);}
-        TextField bankName=field("Tên ngân hàng mới");
-        VBox createBank=card(label("Chọn ngân hàng để lưu câu hỏi. Nếu chưa có, tạo ngân hàng tại đây.","muted"),bankName,button("Tạo ngân hàng",()->{
-            if(bankName.getText().isBlank()){feedback.setText("Nhập tên ngân hàng.");return;}
-            run(()->v2.createBank(bankName.getText().trim()),b->{banks=new ArrayList<>(banks);banks.add(b);bank.getItems().setAll(banks);bank.setValue(b);bankName.clear();feedback.setText("Đã tạo ngân hàng: "+b.name());});
-        }));
-        TitledPane newBank=new TitledPane("Tạo ngân hàng",createBank);newBank.setExpanded(banks.isEmpty());
         TextArea stem=new TextArea(seed!=null?seed.stem():previous==null?"":previous.stem());stem.setPromptText("Nội dung câu hỏi *");stem.setWrapText(true);stem.setPrefRowCount(3);
         stem.textProperty().addListener((p,o,n)->{editingDirty=true;dirty=true;});
         ComboBox<String> difficulty=new ComboBox<>();difficulty.getItems().setAll("EASY","MEDIUM","HARD");difficulty.setValue(seed!=null?seed.difficulty():previous==null?"MEDIUM":previous.difficulty());
         difficulty.setConverter(new StringConverter<>(){public String toString(String d){return d==null?"":BankBrowseModel.difficulty(d);}public String fromString(String s){return null;}});
         CatalogSelection catalog=catalog(seed!=null?seed.subjectId():previous==null?subjectId:previous.subjectId(),seed!=null?seed.topicId():previous==null?topicId:previous.topicId());
-        difficulty.setOnAction(e->{editingDirty=true;dirty=true;});bank.valueProperty().addListener((p,o,n)->{preferredBank=n;editingDirty=true;dirty=true;});
+        difficulty.setOnAction(e->{editingDirty=true;dirty=true;});
         VBox options=new VBox(8);ToggleGroup correct=new ToggleGroup();List<TextField> texts=new ArrayList<>();List<RadioButton> radios=new ArrayList<>();List<Button> removes=new ArrayList<>();
         Button more=button("Thêm lựa chọn",()->{});
         Runnable bounds=()->{more.setDisable(texts.size()>=10);removes.forEach(b->b.setDisable(texts.size()<=2));};
@@ -338,12 +361,11 @@ public final class QuizBuilderController extends AsyncController {
         VBox reconciliation=new VBox(8);
         Button submit=new Button("Lưu câu hỏi (chờ duyệt)");submit.setOnAction(event->{
             if(catalog.subject.getValue()==null||catalog.topic.getValue()==null){feedback.setText("Chọn môn học và chương cho câu hỏi trước khi lưu.");return;}
-            if((previous==null&&bank.getValue()==null)||catalog.subject.getValue()==null||catalog.topic.getValue()==null||texts.size()<2||texts.size()>10||stem.getText().isBlank()||stem.getText().trim().length()>20000||correct.getSelectedToggle()==null||texts.stream().anyMatch(t->t.getText().isBlank()||t.getText().trim().length()>10000)){
-                feedback.setText("Chọn ngân hàng, nhập câu hỏi (tối đa 20.000 ký tự), 2–10 lựa chọn (tối đa 10.000 ký tự) và đúng một đáp án.");return;
+            if(catalog.subject.getValue()==null||catalog.topic.getValue()==null||texts.size()<2||texts.size()>10||stem.getText().isBlank()||stem.getText().trim().length()>20000||correct.getSelectedToggle()==null||texts.stream().anyMatch(t->t.getText().isBlank()||t.getText().trim().length()>10000)){
+                feedback.setText("Nhập câu hỏi (tối đa 20.000 ký tự), 2–10 lựa chọn (tối đa 10.000 ký tự) và đúng một đáp án.");return;
             }
             if(previous==null&&selected.size()>=200){feedback.setText("Mỗi bộ đề tối đa 200 câu. Bỏ một câu trước khi thêm.");return;}
             Map<String,Object> body=new LinkedHashMap<>();body.put("stem",stem.getText().trim());body.put("difficulty",difficulty.getValue());
-            if(previous==null)body.put("bankId",bank.getValue().id());
             if(seed!=null){body.put("sourceDocumentId",seedDocument);body.put("origin",seedOrigin);}
             body.put("subjectId",catalog.subject.getValue().id());body.put("topicId",catalog.topic.getValue().id());
             subjectId=catalog.subject.getValue().id();topicId=catalog.topic.getValue().id();
@@ -352,7 +374,7 @@ public final class QuizBuilderController extends AsyncController {
                 boolean unknown=!(error instanceof com.quizai.common.api.ApiException a&&a.status()>=400&&a.status()<500);
                 feedback.setText(unknown?"Chưa xác định câu đã lưu hay chưa. Đối chiếu máy chủ trước khi gửi lại; nội dung được giữ.":"Máy chủ từ chối câu hỏi. Kiểm tra thông tin rồi thử lại; nội dung được giữ.");
                 submit.setDisable(unknown);
-                if(unknown)reconciliation.getChildren().setAll(button("Đối chiếu câu hỏi đã lưu",()->run(()->previous==null?v2.questions(bank.getValue().id()):v2.versions(previous.questionId()),values->{
+                if(unknown)reconciliation.getChildren().setAll(button("Đối chiếu câu hỏi đã lưu",()->run(()->previous==null?v2.questions(null):v2.versions(previous.questionId()),values->{
                     reconciliation.getChildren().clear();
                     for(Question q:values)if(matchesRequest(q,body))reconciliation.getChildren().add(button("Dùng phiên bản máy chủ "+q.versionNo()+": "+shortStem(q),()->questionSaved(q,previous,seed)));
                     reconciliation.getChildren().add(button("Đã đối chiếu, chưa có câu — cho phép gửi lại",()->{submit.setDisable(false);reconciliation.getChildren().clear();}));
@@ -361,15 +383,12 @@ public final class QuizBuilderController extends AsyncController {
         });
         Label stemLabel=label("Nội dung câu hỏi *","small-heading");stemLabel.setLabelFor(stem);
         Button cancel=button("Hủy nội dung câu hỏi",()->{if(!editingDirty||discardEditor()){editingDirty=false;manual=null;editorHost.getChildren().clear();if(step==1)sourceView();else render();}});
-        if(seed!=null)return card(catalog,bank,newBank,stemLabel,stem,options,more,new TitledPane("Độ khó",difficulty),submit,reconciliation,cancel);
-        Label bankSummary=label("Chưa chọn nơi lưu câu hỏi","muted");
-        Runnable bankText=()->bankSummary.setText("Nơi lưu: "+(bank.getValue()==null?"Chọn hoặc tạo ngân hàng":bank.getValue().name()));bank.valueProperty().addListener((p,o,n)->bankText.run());bankText.run();
-        TitledPane storage=new TitledPane("Thiết lập nơi lưu câu hỏi",new VBox(8,bank,newBank));storage.setExpanded(bank.getValue()==null);bank.valueProperty().addListener((p,o,n)->{if(n!=null)storage.setExpanded(false);});
+        if(seed!=null)return card(catalog,stemLabel,stem,options,more,new TitledPane("Độ khó",difficulty),submit,reconciliation,cancel);
         ToggleGroup catalogMode=new ToggleGroup();ToggleButton existing=new ToggleButton("Chọn sẵn"),create=new ToggleButton("Tạo mới");existing.setToggleGroup(catalogMode);create.setToggleGroup(catalogMode);existing.setSelected(true);
         existing.getStyleClass().add("qa-select");create.getStyleClass().add("qa-select");
         create.setOnAction(e->{catalogDialog(catalog,catalog.subject.getValue()!=null);existing.setSelected(true);});existing.setOnAction(e->existing.setSelected(true));
         VBox catalogBox=new VBox(10,row(icon("layers"),label("Chọn hoặc tạo môn / chương","section-title")),row(existing,create),catalog);catalogBox.getStyleClass().add("quiz-catalog-box");
-        VBox left=card(row(icon("book"),label("1. Thông tin bộ đề","section-title")),label("Tên bộ đề *","small-heading"),title,titleError,catalogBox,bankSummary,storage);
+        VBox left=card(row(icon("book"),label("Thông tin bộ đề","section-title")),label("Tên bộ đề *","small-heading"),title,titleError,catalogBox);
         VBox right=card(row(icon("clipboard"),label(previous==null?"2. Soạn câu hỏi":"2. Sửa thành phiên bản mới","section-title")),stemLabel,stem,label("Các phương án trả lời * — Chọn một đáp án đúng","muted"),options,more);
         GridPane grid=new GridPane();grid.setHgap(16);grid.setVgap(16);grid.setId("quiz-manual-grid");
         left.setMinWidth(0);right.setMinWidth(0);GridPane.setHgrow(left,Priority.ALWAYS);GridPane.setHgrow(right,Priority.ALWAYS);
@@ -396,16 +415,20 @@ public final class QuizBuilderController extends AsyncController {
         return true;
     }
     private CatalogSelection catalog(UUID initialSubject,UUID initialTopic) {
+        return catalog(initialSubject,initialTopic,true);
+    }
+    private CatalogSelection catalog(UUID initialSubject,UUID initialTopic,boolean editorContext) {
         CatalogSelection selection=new CatalogSelection(subjects);
         subjects.stream().filter(s->s.id().equals(initialSubject)).findFirst().ifPresent(selection.subject::setValue);
         topics.stream().filter(t->Objects.equals(t.subjectId(),initialSubject)).forEach(selection.topic.getItems()::add);
         selection.topic.getItems().stream().filter(t->t.id().equals(initialTopic)).findFirst().ifPresent(selection.topic::setValue);
         selection.subject.valueProperty().addListener((p,oldValue,newValue)->{
-            selection.topic.getItems().clear();editingDirty=true;dirty=true;
-            if(newValue!=null)run(()->v2.topics(newValue.id()),values->{topics=values;selection.topic.getItems().setAll(values);});
+            if(Boolean.TRUE.equals(selection.getProperties().get("refreshing")))return;
+            selection.topic.getItems().clear();if(editorContext)editingDirty=true;dirty=true;
+            if(newValue!=null)run(()->v2.topics(newValue.id()),values->{if(!Objects.equals(selection.subject.getValue(),newValue))return;UUID selectedTopic=selection.topic.getValue()==null?null:selection.topic.getValue().id();topics=values;selection.topic.getItems().setAll(values);values.stream().filter(t->t.id().equals(selectedTopic)).findFirst().ifPresent(selection.topic::setValue);});
         });
-        selection.topic.setOnAction(e->{editingDirty=true;dirty=true;});
-        selection.getChildren().add(new FlowPane(10,8,button("+ Môn học",()->catalogDialog(selection,false)),button("+ Chương",()->catalogDialog(selection,true))));
+        selection.topic.setOnAction(e->{if(editorContext)editingDirty=true;dirty=true;});
+        selection.getChildren().add(new FlowPane(10,8,button("+ Môn mới",()->catalogDialog(selection,false)),button("+ Thêm chương",()->catalogDialog(selection,true))));
         if(initialSubject!=null&&selection.topic.getItems().isEmpty()) javafx.application.Platform.runLater(()->{
             if(active&&!isBusy())run(()->v2.topics(initialSubject),values->{topics=values;selection.topic.getItems().setAll(values);values.stream().filter(t->t.id().equals(initialTopic)).findFirst().ifPresent(selection.topic::setValue);});
         });
@@ -413,25 +436,19 @@ public final class QuizBuilderController extends AsyncController {
     }
     private void catalogDialog(CatalogSelection selection,boolean chapter) {
         if(chapter&&selection.subject.getValue()==null){feedback.setText("Chọn môn trước khi tạo chương.");return;}
-        Dialog<Void> dialog=new Dialog<>();dialog.setTitle(chapter?"Tạo chương mới":"Tạo môn học mới");dialog.initOwner(workspace.getScene().getWindow());
-        DialogPane pane=dialog.getDialogPane();pane.getStyleClass().addAll("qa-design","quiz-catalog-dialog");pane.getStylesheets().add(getClass().getResource("/css/quizai-design.css").toExternalForm());
-        TextField name=field(chapter?"Tên chương / chuyên đề":"Tên môn học");Label error=label("","qa-error");error.managedProperty().bind(error.textProperty().isNotEmpty());
-        ProgressIndicator loading=new ProgressIndicator();loading.setMaxSize(24,24);loading.setVisible(false);loading.managedProperty().bind(loading.visibleProperty());
-        pane.setContent(new VBox(12,row(icon("layers"),label(dialog.getTitle(),"qa-section-title")),label(chapter?"Môn học: "+selection.subject.getValue().name():"Danh mục dùng chung — tái sử dụng tên đã có.","qa-secondary"),label(chapter?"Tên chương *":"Tên môn học *","small-heading"),name,error,loading));pane.setPrefWidth(440);
-        pane.getButtonTypes().setAll(ButtonType.CANCEL,ButtonType.OK);Button submit=(Button)pane.lookupButton(ButtonType.OK);submit.setText("Tạo mới");((Button)pane.lookupButton(ButtonType.CANCEL)).setText("Hủy");
-        submit.addEventFilter(javafx.event.ActionEvent.ACTION,event->{
-            event.consume();String value=name.getText().strip();if(value.isEmpty()){error.setText("Nhập tên danh mục trước khi tạo.");name.requestFocus();return;}
-            List<CatalogItem> items=chapter?selection.topic.getItems():subjects;Optional<CatalogItem> existing=items.stream().filter(c->c.name().equalsIgnoreCase(value)).findFirst();
-            if(existing.isPresent()){if(chapter)selection.topic.setValue(existing.get());else selection.subject.setValue(existing.get());dialog.close();return;}
-            submit.setDisable(true);name.setDisable(true);loading.setVisible(true);error.setText("");
-            run(()->chapter?v2.createTopic(selection.subject.getValue().id(),CatalogSelection.code(value),value):v2.createSubject(CatalogSelection.code(value),value),created->{
-                if(chapter){topics=new ArrayList<>(topics);topics.add(created);selection.topic.getItems().setAll(topics);selection.topic.setValue(created);}
-                else{subjects=new ArrayList<>(subjects);subjects.add(created);selection.subject.getItems().setAll(subjects);selection.subject.setValue(created);}dialog.close();
-            },failure->{submit.setDisable(false);name.setDisable(false);loading.setVisible(false);error.setText("Không tạo được danh mục. Tên hoặc mã có thể đã tồn tại; chọn mục hiện có hoặc đổi tên.");});
-        });dialog.setOnShown(e->name.requestFocus());dialog.show();
+        com.quizai.admin.ui.components.CatalogDialogs.show(workspace.getScene().getWindow(),v2,chapter?selection.subject.getValue():null,onExpired,(parent,createdTopic)->{
+            if(!active)return;
+            List<CatalogItem> updated=new ArrayList<>(subjects);updated.removeIf(s->s.id().equals(parent.id()));updated.add(parent);subjects=List.copyOf(updated);
+            UUID keepTopic=createdTopic!=null?createdTopic.id():selection.topic.getValue()==null?null:selection.topic.getValue().id();
+            selection.getProperties().put("refreshing",true);selection.subject.getItems().setAll(subjects);selection.subject.setValue(parent);selection.getProperties().put("refreshing",false);
+            // Topic ACK remains selected while the catalog read updates the remainder.
+            if(createdTopic!=null){selection.topic.getItems().removeIf(t->t.id().equals(createdTopic.id()));selection.topic.getItems().add(createdTopic);selection.topic.setValue(createdTopic);}
+            subjectId=parent.id();if(createdTopic!=null)topicId=createdTopic.id();
+            run(()->v2.topics(parent.id()),values->{topics=values;selection.topic.getItems().setAll(values);values.stream().filter(t->t.id().equals(keepTopic)).findFirst().ifPresent(selection.topic::setValue);});
+        });
     }
-
     private void pdfSource(){
+        if(aiReview!=null){source.getChildren().setAll(label("Các câu đã nhập và chỉnh sửa được giữ nguyên. Trở lại bước kiểm tra để tiếp tục.","muted"),button("Trở lại câu hỏi",()->{step=2;render();}));return;}
         if(!pendingItems.isEmpty()||editingPending!=null){source.getChildren().setAll(previewList(),editorHost);return;}
         CatalogSelection catalog=catalog(subjectId,topicId);
         Button upload=button("Chọn và tải PDF đề có sẵn",()->{
@@ -450,7 +467,7 @@ public final class QuizBuilderController extends AsyncController {
         editorHost.getChildren().clear();editingPending=null;editingDirty=false;sourceDirty=false;
         pendingItems.clear();pendingItems.addAll(preview.questions());previewOrder.clear();savedPreviewOrder.clear();previewBase=selected.size();for(int i=0;i<pendingItems.size();i++)previewOrder.put(pendingItems.get(i),i);sourceDocumentId=preview.sourceDocumentId();previewOrigin=origin;dirty=true;
         if(pendingItems.isEmpty()){feedback.setText("Không nhận diện được câu hỏi. Nhập thủ công hoặc chọn PDF có định dạng Câu 1 / A. B. C. D.");return;}
-        source.getChildren().setAll(previewList(),editorHost);feedback.setText(String.join("\n",preview.warnings()));
+        aiReview=new AiReviewWorkspace(preview.questions(),"AI".equals(origin),()->{dirty=true;updateAiSave();});aiReview.catalog(subjects,topics);step=2;render();feedback.setText("Đã nhận "+preview.questions().size()+" câu hỏi. Kiểm tra nội dung, phân loại và xác nhận duyệt trước khi lưu. "+String.join("\n",preview.warnings()));
     }
     private VBox previewList(){
         VBox list=new VBox(10,label("Câu xem trước — chưa lưu: "+pendingItems.size(),"section-title"));
@@ -461,34 +478,56 @@ public final class QuizBuilderController extends AsyncController {
             subjectId=bulk.subject.getValue().id();topicId=bulk.topic.getValue().id();String d=List.of("MEDIUM","EASY","HARD").get(bulkDifficulty.getSelectionModel().getSelectedIndex());
             pendingItems.replaceAll(item->{TeacherAuthoringApiClient.Item changed=new TeacherAuthoringApiClient.Item(item.sourceIndex(),item.stem(),item.options(),subjectId,topicId,d,item.warnings());previewOrder.put(changed,previewOrder.getOrDefault(item,0));return changed;});dirty=true;render();if(step==1)sourceView();
         })));batch.setExpanded(false);list.getChildren().add(batch);
-        for(TeacherAuthoringApiClient.Item item:List.copyOf(pendingItems))list.getChildren().add(card(label("Câu nguồn "+item.sourceIndex()+". "+item.stem(),"small-heading"),label(String.join("\n",item.warnings()),"feedback"),
-            button("Kiểm tra / sửa câu nguồn "+item.sourceIndex(),()->{if(!editorHost.getChildren().isEmpty()&&editingDirty&&!discardEditor())return;editingPending=item;editorHost.getChildren().setAll(questionEditor(null,item));editingDirty=false;}),
-            button("Bỏ câu nguồn "+item.sourceIndex(),()->{pendingItems.remove(item);if(editingPending==item){editingPending=null;editingDirty=false;editorHost.getChildren().clear();}dirty=true;render();if(step==1)sourceView();})));
+        for(TeacherAuthoringApiClient.Item item:List.copyOf(pendingItems))list.getChildren().add(card(label("Câu "+item.sourceIndex()+". "+item.stem(),"small-heading"),label(String.join("\n",item.warnings()),"feedback"),
+            button("Chỉnh sửa câu "+item.sourceIndex(),()->{if(!editorHost.getChildren().isEmpty()&&editingDirty&&!discardEditor())return;editingPending=item;editorHost.getChildren().setAll(questionEditor(null,item));editingDirty=false;}),
+            button("Xóa câu "+item.sourceIndex(),()->{pendingItems.remove(item);if(editingPending==item){editingPending=null;editingDirty=false;editorHost.getChildren().clear();}dirty=true;render();if(step==1)sourceView();})));
         return list;
     }
     private void aiSource(){
-        if("AI".equals(previewOrigin)&&(!pendingItems.isEmpty()||editingPending!=null)){source.getChildren().setAll(previewList(),editorHost);return;}
+        if(aiSetup!=null){source.getChildren().setAll(aiSetup);aiSetupFooter();return;}
         ComboBox<CatalogItem> subject=new ComboBox<>();subject.getItems().setAll(subjects);subject.setPromptText("Chọn môn học trước");subject.setConverter(new StringConverter<>(){public String toString(CatalogItem c){return c==null?"":c.name();}public CatalogItem fromString(String s){return null;}});
-        RadioButton whole=new RadioButton("Toàn bộ môn"),byChapter=new RadioButton("Theo chương");ToggleGroup scope=new ToggleGroup();whole.setToggleGroup(scope);byChapter.setToggleGroup(scope);byChapter.setSelected(true);
+        RadioButton whole=new RadioButton("Toàn bộ môn"),byChapter=new RadioButton("Theo chương");ToggleGroup scope=new ToggleGroup();whole.setToggleGroup(scope);byChapter.setToggleGroup(scope);whole.setSelected(true);
         TextArea prompt=new TextArea();prompt.setPromptText("Yêu cầu chung cho AI");prompt.setPrefRowCount(3);prompt.setWrapText(true);
         TextArea material=new TextArea();material.setPromptText("Học liệu tham khảo (tùy chọn; không bảo đảm độ chính xác tuyệt đối)");material.setPrefRowCount(3);material.setWrapText(true);
         prompt.textProperty().addListener((p,o,n)->{sourceDirty=true;dirty=true;});material.textProperty().addListener((p,o,n)->{sourceDirty=true;dirty=true;});
         Spinner<Integer> total=new Spinner<>(1,200,10);ComboBox<String> difficulty=new ComboBox<>();difficulty.getItems().setAll("Trung bình","Dễ","Khó");difficulty.getSelectionModel().selectFirst();
         VBox chapterRows=new VBox(8);Map<CatalogItem,CheckBox> checks=new LinkedHashMap<>();Map<UUID,TextArea> prompts=new LinkedHashMap<>();Label allocation=label("Chọn chương để xem phân bổ.","caption"),availability=label("Đang kiểm tra khả dụng Gemini…","muted");
         Runnable plan=()->{List<CatalogItem> selectedChapters=checks.entrySet().stream().filter(e->whole.isSelected()||e.getValue().isSelected()).map(Map.Entry::getKey).toList();int n=selectedChapters.size();allocation.setText(n==0?"Chưa chọn chương.":java.util.stream.IntStream.range(0,n).mapToObj(i->selectedChapters.get(i).name()+": "+(total.getValue()/n+(i<total.getValue()%n?1:0))+" câu").reduce("Phân bổ: ",(a,b)->a+"\n"+b));};
-        subject.valueProperty().addListener((p,oldValue,newValue)->{chapterRows.getChildren().clear();checks.clear();prompts.clear();if(newValue==null)return;sourceDirty=true;dirty=true;subjectId=newValue.id();run(()->v2.topics(subjectId),values->{topics=values;for(CatalogItem chapter:values){CheckBox check=new CheckBox(chapter.name());check.setDisable(whole.isSelected());TextArea specific=new TextArea();specific.setPromptText("Prompt riêng cho "+chapter.name());specific.setPrefRowCount(2);specific.setWrapText(true);specific.textProperty().addListener((property,oldText,newText)->{sourceDirty=true;dirty=true;});checks.put(chapter,check);prompts.put(chapter.id(),specific);check.setOnAction(event->{sourceDirty=true;dirty=true;plan.run();});TitledPane pane=new TitledPane("Yêu cầu riêng của chương",specific);pane.setExpanded(false);chapterRows.getChildren().add(new VBox(6,check,pane));}plan.run();});});
+        Runnable loadChapters=()->{CatalogItem selectedSubject=subject.getValue();if(selectedSubject==null)return;
+            Map<UUID,String> previousPrompts=new HashMap<>();prompts.forEach((id,text)->previousPrompts.put(id,text.getText()));Set<UUID> previousChecks=new HashSet<>();checks.forEach((c,b)->{if(b.isSelected())previousChecks.add(c.id());});
+            sourceDirty=true;dirty=true;subjectId=selectedSubject.id();run(()->v2.topics(selectedSubject.id()),values->{
+                if(!Objects.equals(subject.getValue(),selectedSubject))return;topics=values;chapterRows.getChildren().clear();checks.clear();prompts.clear();
+                if(values.isEmpty())chapterRows.getChildren().add(label("Môn chưa có chương. Thêm chương hoặc tạo chương Kiến thức chung để bắt đầu.","muted"));
+                for(CatalogItem chapter:values){CheckBox check=new CheckBox(chapter.name());check.setDisable(whole.isSelected());check.setSelected(previousChecks.contains(chapter.id())||Objects.equals(topicId,chapter.id()));TextArea specific=new TextArea(previousPrompts.getOrDefault(chapter.id(),""));specific.setPromptText("Yêu cầu riêng cho "+chapter.name());specific.setPrefRowCount(2);specific.setWrapText(true);specific.textProperty().addListener((property,oldText,newText)->{sourceDirty=true;dirty=true;});checks.put(chapter,check);prompts.put(chapter.id(),specific);check.setOnAction(event->{sourceDirty=true;dirty=true;plan.run();});TitledPane pane=new TitledPane("Yêu cầu riêng của chương",specific);pane.setExpanded(false);chapterRows.getChildren().add(new VBox(6,check,pane));}plan.run();});};
+        boolean[] refreshingCatalog={false};
+        subject.valueProperty().addListener((p,oldValue,newValue)->{if(refreshingCatalog[0])return;chapterRows.getChildren().clear();checks.clear();prompts.clear();if(newValue!=null)loadChapters.run();});
+        java.util.function.Consumer<Boolean> createCatalog=chapter->{if(chapter&&subject.getValue()==null){feedback.setText("Chọn môn trước khi thêm chương.");return;}
+            com.quizai.admin.ui.components.CatalogDialogs.show(workspace.getScene().getWindow(),v2,chapter?subject.getValue():null,onExpired,(parent,createdTopic)->{
+                if(!active)return;boolean same=Objects.equals(subject.getValue(),parent);List<CatalogItem> updated=new ArrayList<>(subjects);updated.removeIf(s->s.id().equals(parent.id()));updated.add(parent);subjects=List.copyOf(updated);
+                if(!same){checks.clear();prompts.clear();}if(createdTopic!=null)topicId=createdTopic.id();refreshingCatalog[0]=true;subject.getItems().setAll(subjects);subject.setValue(parent);refreshingCatalog[0]=false;loadChapters.run();
+            });};
+        FlowPane catalogActions=new FlowPane(8,8,button("+ Môn mới",()->createCatalog.accept(false)),button("+ Thêm chương",()->createCatalog.accept(true)));
+        FlowPane presets=new FlowPane(8,8);for(int value:new int[]{5,10,20,30,50})presets.getChildren().add(button(value+" câu",()->total.getValueFactory().setValue(value)));
         scope.selectedToggleProperty().addListener((p,o,n)->{sourceDirty=true;dirty=true;checks.values().forEach(c->c.setDisable(whole.isSelected()));plan.run();});total.valueProperty().addListener((p,o,n)->{sourceDirty=true;dirty=true;plan.run();});difficulty.valueProperty().addListener((p,o,n)->{sourceDirty=true;dirty=true;});
-        Button generate=button("Tạo câu hỏi xem trước",()->{
+        Button generate=primary("Tạo câu hỏi bằng AI",()->{
+            if(isBusy())return;
+            if(title.getText().isBlank()||title.getText().strip().length()>200){feedback.setText("Nhập tên bộ đề từ 1 đến 200 ký tự.");title.requestFocus();return;}
             List<CatalogItem> chapters=checks.entrySet().stream().filter(e->whole.isSelected()||e.getValue().isSelected()).map(Map.Entry::getKey).toList();
             if(subject.getValue()==null||chapters.isEmpty()||chapters.size()>total.getValue()){feedback.setText("Chọn môn, ít nhất một chương và số câu không nhỏ hơn số chương.");return;}
             Map<String,Object> request=new LinkedHashMap<>();request.put("subjectId",subject.getValue().id());request.put("prompt",prompt.getText());request.put("difficulty",List.of("MEDIUM","EASY","HARD").get(difficulty.getSelectionModel().getSelectedIndex()));
             List<Map<String,Object>> distribution=new ArrayList<>();for(int i=0;i<chapters.size();i++){CatalogItem c=chapters.get(i);distribution.add(Map.of("topicId",c.id(),"count",total.getValue()/chapters.size()+(i<total.getValue()%chapters.size()?1:0),"prompt",prompts.get(c.id()).getText()));}request.put("chapters",distribution);
             run(()->material.getText().isBlank()?authoring.generate(request):api.study().paste(title.getText().isBlank()?"Học liệu tạo đề":title.getText(),material.getText()).thenCompose(document->{request.put("documentId",document.id());return authoring.generate(request);}),preview->acceptPreview(preview,"AI"));
         });generate.setDisable(true);
-        source.getChildren().setAll(label("Gemini tạo câu mới theo danh mục chương thật. Kết quả phải được giảng viên kiểm tra và duyệt trước khi lưu bộ đề.","muted"),subject,row(whole,byChapter),chapterRows,new TitledPane("Yêu cầu chung",prompt),new TitledPane("Học liệu dán thêm (tùy chọn)",material),row(label("Tổng số câu","caption"),total,difficulty),allocation,availability,generate);
+        subject.setMaxWidth(Double.MAX_VALUE);subject.setId("builder-ai-subject");
+        source.getChildren().setAll(label("Chọn môn học và phạm vi. Câu hỏi AI luôn cần được bạn kiểm tra trước khi sử dụng.","muted"),label("Môn học *","small-heading"),subject,catalogActions,label("Phạm vi kiến thức","small-heading"),row(whole,byChapter),chapterRows,label("Số câu hỏi và độ khó","small-heading"),row(total,difficulty),presets,allocation,collapsed("Yêu cầu chung",prompt),collapsed("Học liệu dán thêm (tùy chọn)",material),availability,generate);
+        aiGenerate=generate;source.getChildren().remove(generate);
+        for(Node node:source.getChildren())if(node instanceof TitledPane pane&&pane.getText().contains("tùy chọn"))pane.setExpanded(false);
+        aiSetup=new VBox(12);aiSetup.getChildren().setAll(new ArrayList<>(source.getChildren()));source.getChildren().setAll(aiSetup);aiSetupFooter();
         run(authoring::availability,state->{availability.setText((state.available()?"":"AI chưa khả dụng: ")+state.reason());generate.setDisable(!state.available());});
     }
     private void save() {
+        if(isBusy())return;
+        if(aiReview!=null){saveAi();return;}
         if(uncertain||!validate(true))return;
         String name=title.getText().trim();List<UUID> ids=selected.stream().map(Question::versionId).toList();
         run(()->editingQuizId==null?v2.createQuiz(name,ids):v2.updateQuiz(editingQuizId,name,ids),this::complete,error->{
@@ -496,22 +535,54 @@ public final class QuizBuilderController extends AsyncController {
             render();feedback.setText(uncertain?"Chưa xác định kết quả lưu. Kiểm tra danh sách bộ đề trước khi thử lại.":"Không lưu được bộ đề. Nội dung vẫn được giữ; kiểm tra rồi thử lại.");
         });
     }
+    private static TitledPane collapsed(String title,Node node){TitledPane p=new TitledPane(title,node);p.setExpanded(false);return p;}
+    private void aiSetupFooter(){Label inline=label("","feedback");inline.setMaxWidth(440);inline.textProperty().bind(feedback.textProperty());footer.getChildren().setAll(button("Hủy",()->{if(confirmLeave()){composing=false;list();}}),inline,aiGenerate);if(aiReview!=null)footer.getChildren().add(button("Trở lại câu hỏi",()->{step=2;render();}));}
+    private void updateAiSave(){
+        if(reviewSave==null||saveReason==null)return;
+        String why=selected.size()+(aiReview==null?0:aiReview.drafts.size())>200?"Bộ đề tối đa 200 câu hỏi.":selected.stream().anyMatch(q->!validExisting(q))?"Kiểm tra câu hỏi không hợp lệ trước khi lưu.":selected.stream().anyMatch(q->!approved(q))?"Duyệt các câu hỏi đã thêm trước đó.":uncertain?"Chưa rõ kết quả ghi trước. Đối chiếu máy chủ trước khi thử lại.":editingDirty?"Lưu hoặc hủy nội dung câu hỏi đang sửa.":title.getText().isBlank()||title.getText().strip().length()>200?"Nhập tên bộ đề từ 1 đến 200 ký tự.":aiReview!=null?aiReview.blockingReason():selected.isEmpty()?"Cần ít nhất một câu hỏi đã duyệt.":!pendingItems.isEmpty()?"Kiểm tra các câu chưa lưu trước.":"";
+        saveReason.setText(why.isEmpty()?"Sẵn sàng lưu bộ đề.":why);reviewSave.setDisable(!why.isEmpty());
+    }
+    private void saveAi(){
+        updateAiSave();if(reviewSave.isDisabled())return;
+        var current=aiReview;var drafts=List.copyOf(current.drafts);var existingVersions=selected.stream().map(Question::versionId).toList();
+        String quizTitle=title.getText().trim();UUID document=sourceDocumentId;
+        Map<AiReviewWorkspace.Draft,Question> acknowledgements=new LinkedHashMap<>();
+        run(()->{
+            java.util.concurrent.CompletableFuture<Void> chain=java.util.concurrent.CompletableFuture.completedFuture(null);
+            for(var draft:drafts)chain=chain.thenCompose(ignore->{
+                var i=draft.item;Map<String,Object> body=new LinkedHashMap<>();body.put("stem",i.stem());body.put("subjectId",i.subjectId());body.put("topicId",i.topicId());body.put("difficulty",i.difficulty());
+                if(draft.persisted==null){body.put("origin",previewOrigin);body.put("sourceDocumentId",document);}
+                else{body.put("bankId",draft.persisted.bankId());body.put("origin",draft.persisted.origin());}
+                body.put("options",i.options().stream().map(o->Map.of("text",o.text(),"correct",o.correct())).toList());
+                var creation=draft.persisted==null?v2.createQuestion(body):matchesRequest(draft.persisted,body)?java.util.concurrent.CompletableFuture.completedFuture(draft.persisted):v2.createVersion(draft.persisted.questionId(),body);
+                return creation.thenCompose(q->{acknowledgements.put(draft,q);return approved(q)?java.util.concurrent.CompletableFuture.completedFuture(q):v2.approve(q).thenApply(ack->{if(!q.questionId().equals(ack.questionId())||!q.versionId().equals(ack.versionId()))throw new IllegalStateException("Approval ACK mismatch");return ack;});}).thenAccept(q->{if(!approved(q))throw new IllegalStateException("Approval ACK missing");acknowledgements.put(draft,q);});
+            });
+            return chain.thenCompose(ignore->{var ids=java.util.stream.Stream.concat(existingVersions.stream(),drafts.stream().map(d->acknowledgements.get(d).versionId())).distinct().toList();return editingQuizId==null?v2.createQuiz(quizTitle,ids):v2.updateQuiz(editingQuizId,quizTitle,ids);});
+        },quiz->{acknowledgements.forEach((d,q)->{d.persisted=q;d.edited=false;});complete(quiz);},error->{
+            acknowledgements.forEach((d,q)->{d.persisted=q;d.edited=false;});current.refresh();
+            uncertain=!(error instanceof com.quizai.common.api.ApiException a&&a.status()>=400&&a.status()<500);
+            updateAiSave();feedback.setText(AuthController.friendly(error)+(uncertain?" Chưa tự thử lại; đối chiếu danh sách để tránh tạo trùng.":" Các ACK đã nhận được giữ lại."));
+            saveReason.setText(feedback.getText());
+            if(uncertain)workspace.getChildren().add(button("Kiểm tra danh sách bộ đề",this::reconcile));
+        });
+    }
     private void reconcile() {
         run(v2::quizzes,values->{
             VBox matches=new VBox(8,label("Đối chiếu danh sách máy chủ; chọn bộ đề nếu lần lưu trước đã thành công.","muted"));
             for(Quiz q:values)matches.getChildren().add(card(label(q.title()+" · "+q.questionVersionIds().size()+" câu hỏi","caption"),button("Mở bộ đề này",()->complete(q))));
-            matches.getChildren().add(button("Đã kiểm tra, chưa có bộ đề — cho phép thử lại",()->{uncertain=false;render();}));workspace.getChildren().add(matches);
+            if(aiReview==null)matches.getChildren().add(button("Đã kiểm tra, chưa có bộ đề — cho phép thử lại",()->{uncertain=false;render();}));
+            else matches.getChildren().add(label("Nếu chưa có bộ đề, kiểm tra các câu đã lưu trong Ngân hàng trước khi tạo lại. Không tự gửi lại thao tác ghi chưa rõ kết quả.","feedback"));workspace.getChildren().add(matches);
         });
     }
     private void complete(Quiz q) {
         com.quizai.admin.ui.components.Toast.show(workspace,"Đã lưu bộ đề.",com.quizai.admin.ui.components.Toast.Kind.SUCCESS);
         footer.getChildren().clear();
         saved=q;dirty=false;editingDirty=false;
-        workspace.getChildren().setAll(label("Đã lưu bộ đề thành công","page-title"),label(q.title(),"section-title"),label(q.questionVersionIds().size()+" câu hỏi","caption"),row(button("Về danh sách bộ đề",()->{composing=false;list();}),primary("Giao cho lớp",()->assign.accept(q.id()))));
+        workspace.getChildren().setAll(label("Đã lưu bộ đề thành công","page-title"),label(q.title(),"section-title"),label(q.questionVersionIds().size()+" câu hỏi","caption"),new FlowPane(10,8,button("Xem bộ đề vừa tạo",()->edit(q)),primary("Giao cho lớp",()->assign.accept(q.id())),button("Tạo bộ đề mới",()->{resetDraft();render();}),button("Về danh sách bộ đề",()->{composing=false;list();})));
     }
-    private ComboBox<Bank> bankCombo(){ComboBox<Bank> c=new ComboBox<>();c.getItems().setAll(banks);c.setConverter(new StringConverter<>(){public String toString(Bank b){return b==null?"":b.name();}public Bank fromString(String s){return null;}});return c;}
     private boolean contains(UUID id){return selected.stream().anyMatch(q->q.versionId().equals(id));}
     private static boolean approved(Question q){return "APPROVED".equals(q.approvalStatus());}
+    private static boolean validExisting(Question q){return q.stem()!=null&&!q.stem().isBlank()&&q.options()!=null&&q.options().size()>=2&&q.options().stream().filter(QuestionOption::correct).count()==1&&q.options().stream().allMatch(o->o.text()!=null&&!o.text().isBlank());}
     private static String status(Question q){return (approved(q)?"Đã duyệt":"Chờ duyệt")+" · Phiên bản "+q.versionNo();}
     private static String shortStem(Question q){return q.stem().length()>180?q.stem().substring(0,180)+"…":q.stem();}
     protected static Button button(String text,Runnable action){Button b=AsyncController.button(text,action);b.getStyleClass().add("qa-button");return b;}

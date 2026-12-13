@@ -127,3 +127,10 @@
 .qa-design.quiz-catalog-dialog .button:focused { -fx-border-color: -qa-primary; -fx-border-radius: 8; }
 
 .qa-design.quiz-builder .quiz-review-row { -fx-padding: 12 16; -fx-spacing: 8; }
+
+.ai-review-question { -fx-padding: 12; -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: #E2E0EB; -fx-border-radius: 12; }
+.ai-review-option { -fx-padding: 5 10; -fx-font-size: 14px; -fx-text-fill: #19162D; }
+.ai-review-correct { -fx-padding: 5 10; -fx-font-size: 14px; -fx-background-color: #EDE7FF; -fx-text-fill: #5930C9; -fx-background-radius: 6; }
+.qa-design.quiz-builder .ai-review-toolbar .button { -fx-padding: 6 10; -fx-font-size: 13px; -fx-min-height: 36; }
+.qa-design.quiz-builder .qa-method-card { -fx-padding: 16; -fx-min-height: 250; -fx-pref-height: 250; -fx-spacing: 10; }
+.qa-design.quiz-builder .quiz-choice-panel { -fx-padding: 0; -fx-spacing: 16; }

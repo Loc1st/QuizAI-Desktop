@@ -26,6 +26,7 @@ public final class ShellController {
     private UUID assignmentQuizId;
     private UUID overviewClassId,overviewAssignmentId;
     private com.quizai.common.api.ApiModels.Question bankQuestion;
+    private boolean newBankQuestion;
     private Screen currentScreen;
     public boolean confirmLeave(){if(current instanceof AccountWorkspace a)return a.confirmLeave();
         if(current instanceof QuizBuilderController builder)return builder.confirmLeave();
@@ -48,9 +49,9 @@ public final class ShellController {
         if(api.currentUser()==null){showAuth();return;}closeView();
         try{
             ViewLoader.LoadedView view=ViewLoader.load(screen==Screen.QUIZZES?"/fxml/quiz-builder.fxml":screen==Screen.BANK?"/fxml/bank-browse.fxml":screen==Screen.CLASSES?"/fxml/class-management.fxml":"/fxml/workspace.fxml");current=view.controller();
-            if(current instanceof QuizBuilderController builder)builder.configure(api,this::showAuth,id->{assignmentQuizId=id;navigate(Screen.ASSIGN);},bankQuestion);
+            if(current instanceof QuizBuilderController builder)builder.configure(api,this::showAuth,id->{assignmentQuizId=id;navigate(Screen.ASSIGN);},bankQuestion,newBankQuestion);
             else if(current instanceof QuestionBankController bank)bank.configure(api,this::showAuth);
-            else if(current instanceof BankBrowseController bank)bank.configure(api,this::showAuth,q->{bankQuestion=q;navigate(Screen.QUIZZES);bankQuestion=null;});
+            else if(current instanceof BankBrowseController bank)bank.configure(api,this::showAuth,q->{bankQuestion=q;newBankQuestion=q==null;navigate(Screen.QUIZZES);bankQuestion=null;newBankQuestion=false;});
             else if(current instanceof ClassManagementController classes)classes.configure(api,this::showAuth);
             else {
                 TeacherWorkspaceController teacher=(TeacherWorkspaceController)current;

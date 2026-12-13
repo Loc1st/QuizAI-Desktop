@@ -31,7 +31,7 @@ public class GenerationService {
         String difficulty = request.difficulty() == null ? "MEDIUM" : request.difficulty();
         if (!Set.of("EASY", "MEDIUM", "HARD").contains(difficulty)) throw new ApiException(400, "Invalid difficulty");
         if ("STUDENT".equals(actor.role()) && request.bankId() != null) throw new ApiException(403, "Student questions are private");
-        if ("TEACHER".equals(actor.role()) && request.bankId() == null) throw new ApiException(400, "Select an owned teacher question bank");
+        if ("TEACHER".equals(actor.role()) && request.bankId() == null && request.subjectId()==null) throw new ApiException(400, "Chọn môn học trước khi tạo câu hỏi.");
         return gemini.operation(1,()->{
         record Snapshot(DocumentService.Source source,String text,long epoch){}
         Snapshot snapshot=tx.shortWork(()->{
@@ -58,6 +58,8 @@ public class GenerationService {
         if(request.bankId()!=null&&!exists("SELECT EXISTS(SELECT 1 FROM question_banks WHERE id=? AND owner_teacher_id=? AND archived_at IS NULL)",request.bankId(),actor.userId()))throw StudyAccess.missing();
         if(request.subjectId()!=null&&!exists("SELECT EXISTS(SELECT 1 FROM subjects WHERE id=? AND active)",request.subjectId()))throw new ApiException(409,"Môn học đã thay đổi.");
         if(request.topicId()!=null&&!exists("SELECT EXISTS(SELECT 1 FROM topics WHERE id=? AND subject_id=? AND active)",request.topicId(),request.subjectId()))throw new ApiException(409,"Chương học đã thay đổi.");
+        UUID bankId=request.bankId();
+        if("TEACHER".equals(actor.role())&&bankId==null)bankId=new com.quizai.server.v2.exams.SubjectQuestionBankResolver(jdbc).resolve(actor,request.subjectId());
         UUID quizId = UUID.randomUUID();
         jdbc.update("INSERT INTO quizzes(id,owner_id,kind,title) VALUES(?,?,?,?)", quizId, actor.userId(),
                 "STUDENT".equals(actor.role()) ? "PRACTICE" : "TEACHER_QUIZ", title);
@@ -65,7 +67,7 @@ public class GenerationService {
         int position = 0;
         for (var question : questions) {
             UUID questionId = UUID.randomUUID(), versionId = UUID.randomUUID();
-            jdbc.update("INSERT INTO questions(id,owner_id,bank_id,source_document_id,origin) VALUES(?,?,?,?,'AI')", questionId, actor.userId(), request.bankId(), source.id());
+            jdbc.update("INSERT INTO questions(id,owner_id,bank_id,source_document_id,origin) VALUES(?,?,?,?,'AI')", questionId, actor.userId(), bankId, source.id());
             jdbc.update("INSERT INTO question_versions(id,question_id,version_no,stem,subject_id,topic_id,difficulty) VALUES(?,?,1,?,?,?,?)",
                     versionId, questionId, question.stem(), request.subjectId(), request.topicId(), difficulty);
             int optionPosition = 0;

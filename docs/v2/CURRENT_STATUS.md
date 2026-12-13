@@ -1,3 +1,20 @@
+## TASK-015 — assignment scheduling/publication/results (2026-12-14)
+
+Source implemented: native scheduling presets/clock, three-step assignment with real quiz handoff, recipient states/validation, independent V6 publication draft choices, responsive summary/fixed footer, Admin overlay toast and Student terminal result/refresh. Server finalizes immediate opening with database clock into existing timestamp columns; no schema/migration change.
+
+Real PostgreSQL TEST readiness/Flyway6 and authenticated assignment/score-safety/deadline/rollback test PASS. Common42/Admin14/Client23, schema67/deployment26 PASS; server231/234 with the same3 historical checksum failures. Native Teacher/Student/publication/clock and FXML smoke PASS; backend assemble and desktop packaging PASS. [Results](task015-assignment-publication-ux/IMPLEMENTATION_RESULTS.md) · [Visual review](task015-assignment-publication-ux/VISUAL_REVIEW.md). DEV GUI E2E and owner approval pending; restart all three applications after saving drafts/ending exams. No Google, DEV fixtures, migration, HMAC/config change or commit/push.
+
+## TASK-014 — subject bank and quiz builder (2026-12-14)
+
+Source implemented: automatic teacher/subject storage with transaction serialization and collision rejection; bank-free normal authoring; in-place subject/chapter dialogs; two-step card review, explicit bulk approval, partial ACK retention and acknowledged quiz handoff to assignment. Incoming TASK-013 UX work retained.
+
+V6 unchanged. Real DEV/TEST read-only catalogs match24 tables /6 migrations /64 CHECK. Real TEST resolver/account fixtures pass with rollback and existing-data fingerprints. Common42/admin14/client23 tests pass; server227/230 pass with the same3 historical legacy checksum failures. V6 schema67 and deployment26 tests pass. Native authoring/Teacher/Student checks and final evidence are detailed in `task014-subject-bank-quiz-builder/IMPLEMENTATION_RESULTS.md`. No extra real Gemini calls or DEV fixture writes; owner GUI acceptance and real parallel PostgreSQL request acceptance remain separate.
+
+# Teacher authoring UX follow-up — 2026-12-13
+
+Two-step AI flow implemented: preview ACK automatically opens compact answer-visible review, explicit per-row/bulk confirmation, edit resets confirmation, select/delete, fixed save reason and sequential existing-API persistence with partial ACK retention. Unknown writes are not replayed. Final native5/10/50 + invalid output, Teacher/Student behavior and build/schema checks PASS. This UI iteration used fixtures only; earlier real Gemini evidence remains separate. V6/frozen release, local config/launchers and credentials unchanged. [Results](task013-authoring-ux/IMPLEMENTATION_RESULTS.md) · [Checkpoint](task013-authoring-ux/PROGRESS.md).
+
+Earlier checkpoints follow.
 # TASK-013 local launch checkpoint —2026-12-13
 
 Private JSON configuration, existing DPAPI HMAC auto-load, six BAT launchers and four IntelliJ Run configurations implemented. Desktop receives only the public API origin; Backend retains all V6 guards and old private-document storage path. Gemini error codes and Teacher Continue feedback fixed; discovery/fallback retained. HMAC file read locally PASS and unchanged. See [local launch](task013-ai-reliability/LOCAL_LAUNCH.md) and [verification](task013-ai-reliability/LOCAL_LAUNCH_RESULTS.md).

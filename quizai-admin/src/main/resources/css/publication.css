@@ -11,6 +11,12 @@
 .publication-dialog .combo-box-popup .list-cell:filled:selected, .publication-dialog .combo-box-popup .list-cell:filled:hover { -fx-background-color: #EDE7FF; -fx-text-fill: #5930C9; }
 .publication-dialog .date-picker, .publication-dialog .spinner { -fx-min-height: 40; }
 .publication-dialog .button { -fx-min-height: 40; -fx-padding: 8 16; }
+.publication-dialog .button { -fx-background-color: #FFFFFF; -fx-text-fill: #5930C9; -fx-border-color: #E2E0EB; -fx-background-radius: 8; -fx-border-radius: 8; }
+.publication-dialog .button:hover { -fx-background-color: #EDE7FF; }
+.publication-dialog .button:focused { -fx-border-color: #7047EB; }
+.publication-dialog .button.qa-primary { -fx-background-color: #7047EB; -fx-text-fill: #FFFFFF; -fx-border-color: #7047EB; }
+.publication-dialog .button.qa-primary:hover { -fx-background-color: #5930C9; }
+.publication-dialog .line-icon .icon-stroke { -fx-fill: transparent; -fx-stroke: #5930C9; -fx-stroke-width: 1.8; }
 .publication-dialog .publication-scroll, .publication-dialog .publication-scroll > .viewport { -fx-background-color: #FFFFFF; }
 .publication-dialog .publication-scroll { -fx-padding: 2 4 2 0; -fx-background-insets: 0; }
 .publication-dialog .combo-box:focused, .publication-dialog .date-picker:focused, .publication-dialog .spinner:focused { -fx-border-color: #7047EB; -fx-border-radius: 6; }

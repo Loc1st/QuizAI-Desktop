@@ -156,3 +156,15 @@ tasks.register('accountFlowTest', JavaExec) {
  workingDir rootProject.projectDir
  jvmArgs '--module-path', configurations.runtimeClasspath.filter { it.name.startsWith('javafx-') }.asPath, '--add-modules', 'javafx.controls,javafx.fxml'
 }
+
+tasks.register('schedulingBehaviorTest', JavaExec) {
+    dependsOn guiSmokeClasses
+    classpath = sourceSets.guiSmoke.runtimeClasspath
+    mainClass = 'com.quizai.admin.ui.SchedulingBehavior'
+    workingDir rootProject.projectDir
+    doFirst {
+        def fx = files(configurations.guiSmokeRuntimeClasspath.findAll { it.name.startsWith('javafx-') })
+        classpath = sourceSets.guiSmoke.runtimeClasspath - fx
+        jvmArgs '--module-path', fx.asPath, '--add-modules', 'javafx.controls,javafx.fxml'
+    }
+}

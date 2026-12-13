@@ -1,5 +1,9 @@
 # QuizAI Desktop
 
+## TASK-014 approved authoring scope
+
+Teachers create and reuse questions by real subject/chapter/difficulty without selecting physical storage in the normal Shell workflow. New questions resolve internal storage per authenticated teacher and subject UUID. Historical banks/questions retain their identities and location. Catalog creation is shared, available through native popups inside authoring. The two-step review/save and existing assignment confirmation remain. Database remains V6 with24 business tables; no migration or history repartitioning is performed.
+
 ## Product truth
 QuizAI Desktop phục vụ giảng viên quản lý lớp, ngân hàng câu hỏi riêng, soạn/duyệt bộ đề và giao bài; sinh viên tự học và làm bài được giao. Nguồn nghiệp vụ: docs/PROJECT_DECISIONS_v7.md và docs/REQUIREMENTS_BASELINE_v1.0.md; quyết định số cao hơn và Vòng 7 được ưu tiên.
 

@@ -3,10 +3,10 @@
 <?import javafx.scene.layout.*?>
 <BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.quizai.admin.ui.controllers.QuizBuilderController" styleClass="qa-design,quiz-builder" stylesheets="@../css/quizai-design.css">
 <center><ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="content-scroll">
-    <content><VBox styleClass="page" spacing="12">
+    <content><VBox styleClass="page" spacing="12" alignment="TOP_CENTER">
         <ProgressIndicator fx:id="progress" prefWidth="24" prefHeight="24" visible="false" managed="false"/>
-        <Label fx:id="feedback" styleClass="feedback" wrapText="true"/>
-        <VBox fx:id="workspace" spacing="12"/>
+        <Label fx:id="feedback" styleClass="feedback" wrapText="true" maxWidth="1120"/>
+        <VBox fx:id="workspace" spacing="12" maxWidth="1120"/>
     </VBox></content>
 </ScrollPane></center>
 <bottom><FlowPane fx:id="footer" hgap="12" vgap="8" alignment="CENTER_RIGHT" styleClass="quiz-footer"/></bottom>

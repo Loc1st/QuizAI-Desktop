@@ -1,5 +1,9 @@
 # QuizAI Desktop design system
 
+## TASK-014 authoring extension (2026-12-14)
+
+Normal teacher authoring hides physical banks and uses subject/chapter classification. Four method cards lead to Thiết lập → Kiểm tra & lưu; owner-bound catalog popups preserve drafts and partial server ACKs. Expandable question cards retain explicit review, option text and correct-answer labels. Content is capped at1120px with a fixed footer and nearby save-blocking reason. Existing V1 palette/type, native controls and assignment/publication flow are preserved. Native fixture evidence and pending owner approval: `docs/v2/task014-subject-bank-quiz-builder/`.
+
 Nền tảng: thiết kế Ngân hàng câu hỏi đã duyệt trong TASK-009A. Triển khai native JavaFX, chế độ Operate: dễ quét, trạng thái rõ, thao tác quen thuộc. Chủ dự án đã duyệt bốn ảnh native hiện tại (List1280×800, Detail1280×800, List1024×720, Large-data1920×1080). Không dùng web detector làm bằng chứng JavaFX.
 
 ## Tokens
@@ -182,3 +186,7 @@ Source: `css/student-shell.css`, `css/student-overview.css`, `StudentOverviewCom
 ## TASK-011 account surfaces
 
 Authentication now uses full-window native two-column purple branding and a light labeled form. Sidebar/topbar are hidden and unmanaged until authentication succeeds. Student and Teacher keep module-local FXML/controllers/CSS and role-specific native Canvas artwork. `account.css` scopes Segoe UI14, hero36/form28,46px fields,44px actions, V1 purple/white/lavender states. Profile uses an initial avatar, confirmed user data, bounded1180px two-column content and owned shield/password dialogs. No contact verification badges, disk secrets or avatar uploads. Native fixtures and screenshots live in docs/v2/task011-account-identity; owner visual approval pending.
+
+Teacher AI authoring (2026-12-13 follow-up): two native steps, setup then automatic review on preview ACK. Show answers in compact white rows with purple correct-answer tint and explicit text. Keep review statistics, bulk confirmation and a sticky Save reason visible; edits reset confirmation. Local confirmation never substitutes for backend per-version approval ACK. No explanation UI without a supported field.
+
+TASK-015 assignment (2026-12-14): three native steps, bounded1240 setup at65/35 or stacked on narrow windows, fixed footer. Distinguish opening, global close and per-attempt duration. Lavender selected presets, collapsed custom controls and one owned24-hour clock dialog with exact minute Spinner. Publication uses the existing dialog, actual V6 timestamps and retained historical schedules. Admin toast is a top-right Popup overlay with close/fade and resize anchoring; persistent helpers remain. Terminal Student results use an860px bounded panel, confirmed aggregate score or waiting state, refresh and backend-authorized review. Native evidence and owner acceptance are separate in docs/v2/task015-assignment-publication-ux.

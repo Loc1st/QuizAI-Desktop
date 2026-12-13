@@ -33,6 +33,7 @@ import java.util.function.BooleanSupplier;
 /** Native JavaFX controls + real HTTP transport to an isolated loopback fixture.
  * Does not connect to the application backend, PostgreSQL, Gemini or any external host. */
 public final class StudentBehavior {
+    private static volatile boolean resultReleased;
     private static final String ID="00000000-0000-0000-0000-000000000001";
     private static final String SECOND="00000000-0000-0000-0000-000000000002";
     private static final String THIRD="00000000-0000-0000-0000-000000000003";
@@ -164,6 +165,9 @@ public final class StudentBehavior {
         fx(()->{nodes(Button.class).stream().filter(b->b.getText().startsWith("Lượt 1")).findFirst().orElseThrow().fire();return null;});
         await(()->labelText().contains("Đã nộp bài"),"terminal attempt");
         check(blocked.get(),"Opening a completed attempt must keep AI blocked when another assignment has an active attempt");
+        for(int[] size:new int[][]{{1024,720},{1280,800},{1920,1080}}){fx(()->{stage.setWidth(size[0]);stage.setHeight(size[1]);return null;});await(()->stage.getScene().getWidth()>size[0]-24&&stage.getScene().getWidth()<size[0]&&stage.getScene().getHeight()>size[1]-60&&stage.getScene().getHeight()<size[1],"result resize");snapshot("task015-waiting-"+size[0]+"x"+size[1]);}
+        resultReleased=true;click("Làm mới kết quả");await(()->labelText().contains("8 / 10"),"released total after refresh without logout");check(!fx(()->labelText().contains("Đáp án được công bố:")),"Aggregate score never reveals answer key");
+        for(int[] size:new int[][]{{1024,720},{1280,800},{1920,1080}}){fx(()->{stage.setWidth(size[0]);stage.setHeight(size[1]);return null;});await(()->stage.getScene().getWidth()>size[0]-24&&stage.getScene().getWidth()<size[0]&&stage.getScene().getHeight()>size[1]-60&&stage.getScene().getHeight()<size[1],"score resize");snapshot("task015-score-"+size[0]+"x"+size[1]);}resultReleased=false;
         System.out.println("PASS terminal history preserves AI block for another active assignment");
     }
 
@@ -240,5 +244,5 @@ public final class StudentBehavior {
     }
     private static String practice(boolean second,boolean completed){return "{\"id\":\""+ID+"\",\"quizId\":\""+ID+"\",\"status\":\""+(completed?"COMPLETED":"IN_PROGRESS")+"\",\"startedAt\":\""+NOW+"\",\"correctCount\":"+(completed?"1":"null")+",\"totalQuestions\":1,\"questions\":[{\"id\":\""+THIRD+"\",\"position\":1,\"stem\":\"Practice fixture question\",\"selectedOptionId\":\""+(second?SECOND:ID)+"\",\"options\":[{\"id\":\""+ID+"\",\"position\":1,\"text\":\"First\",\"correct\":false},{\"id\":\""+SECOND+"\",\"position\":2,\"text\":\"Second\",\"correct\":true}]}]}";}
     private static String assignments(){return "[{\"id\":\""+ID+"\",\"recipientId\":\""+ID+"\",\"classId\":\""+ID+"\",\"title\":\"Fixture assignment\",\"opensAt\":\""+NOW+"\",\"closesAt\":\"2099-01-01T00:00:00Z\",\"durationMinutes\":20,\"maxAttempts\":2,\"attemptsUsed\":1,\"activeAttemptId\":\""+ID+"\",\"scoreAvailable\":false,\"answerAvailable\":false}]";}
-    private static String attempt(String state,String id,boolean timeout){Instant server=Instant.now();return "{\"id\":\""+id+"\",\"assignmentId\":\""+ID+"\",\"attemptNo\":1,\"status\":\""+state+"\",\"startedAt\":\""+NOW+"\",\"deadlineAt\":\""+server.plusMillis(timeout?(reads.get()>1?-1:250):60000)+"\",\"serverTime\":\""+server+"\",\"scoreAvailable\":false,\"answerAvailable\":false,\"questions\":[{\"id\":\""+THIRD+"\",\"position\":1,\"stem\":\"Assigned fixture question\",\"answerRevision\":0,\"options\":[{\"key\":\"A\",\"text\":\"First\"},{\"key\":\"B\",\"text\":\"Second\"}]}]}";}
+    private static String attempt(String state,String id,boolean timeout){Instant server=Instant.now();return "{\"id\":\""+id+"\",\"assignmentId\":\""+ID+"\",\"attemptNo\":1,\"status\":\""+state+"\",\"startedAt\":\""+NOW+"\",\"deadlineAt\":\""+server.plusMillis(timeout?(reads.get()>1?-1:250):60000)+"\",\"serverTime\":\""+server+"\",\"scoreAvailable\":"+resultReleased+",\"normalizedScore\":"+(resultReleased?"0.8":"null")+",\"answerAvailable\":false,\"questions\":[{\"id\":\""+THIRD+"\",\"position\":1,\"stem\":\"Assigned fixture question\",\"answerRevision\":0,\"options\":[{\"key\":\"A\",\"text\":\"First\"},{\"key\":\"B\",\"text\":\"Second\"}]}]}";}
 }
